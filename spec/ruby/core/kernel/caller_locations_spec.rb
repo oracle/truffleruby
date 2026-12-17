@@ -60,6 +60,16 @@ describe 'Kernel#caller_locations' do
     locations1[2..-2].map(&:to_s).should == locations3.map(&:to_s)
   end
 
+  context "with a Range-like object" do
+    it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
+      range = mock("range-like")
+      range.should_receive(:begin).and_return(0)
+      range.should_receive(:end).and_return(0)
+      range.should_receive(:exclude_end?).and_return(false)
+      caller_locations(range).size.should == 1
+    end
+  end
+
   it "must return nil if omitting more locations than available" do
     caller_locations(100).should == nil
     caller_locations(100..-1).should == nil
@@ -132,15 +142,5 @@ end
 describe "Kernel.caller_locations" do
   it "is a public method" do
     Kernel.public_methods(false).should.include?(:caller_locations)
-  end
-end
-
-describe "Kernel#caller_locations with an object that is not a Range" do
-  it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
-    range = mock("range-like")
-    range.should_receive(:begin).and_return(0)
-    range.should_receive(:end).and_return(0)
-    range.should_receive(:exclude_end?).and_return(false)
-    caller_locations(range).size.should == 1
   end
 end

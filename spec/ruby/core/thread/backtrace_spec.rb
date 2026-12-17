@@ -70,6 +70,16 @@ describe "Thread#backtrace" do
     Thread.current.backtrace(2..-2).should == Thread.current.backtrace[2..-2]
   end
 
+  context "with a Range-like object" do
+    it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
+      range = mock("range-like")
+      range.should_receive(:begin).and_return(0)
+      range.should_receive(:end).and_return(0)
+      range.should_receive(:exclude_end?).and_return(false)
+      Thread.current.backtrace(range).size.should == 1
+    end
+  end
+
   it "returns nil if omitting more locations than available" do
     Thread.current.backtrace(100).should == nil
     Thread.current.backtrace(100..-1).should == nil
@@ -83,15 +93,5 @@ describe "Thread#backtrace" do
   it "coerces the arguments to integers" do
     Thread.current.backtrace(1.1, 1.1).should == Thread.current.backtrace(1, 1)
     Thread.current.backtrace(1.1..1.1).should == Thread.current.backtrace(1..1)
-  end
-end
-
-describe "Thread#backtrace with an object that is not a Range" do
-  it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
-    range = mock("range-like")
-    range.should_receive(:begin).and_return(0)
-    range.should_receive(:end).and_return(0)
-    range.should_receive(:exclude_end?).and_return(false)
-    Thread.current.backtrace(range).size.should == 1
   end
 end

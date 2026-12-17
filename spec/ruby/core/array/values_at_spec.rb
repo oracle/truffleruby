@@ -58,6 +58,16 @@ describe "Array#values_at" do
     end
   end
 
+  describe "when passed a Range-like object" do
+    it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
+      range = mock("range-like")
+      range.should_receive(:begin).and_return(1)
+      range.should_receive(:end).and_return(2)
+      range.should_receive(:exclude_end?).and_return(false)
+      [1, 2, 3, 4].values_at(range).should == [2, 3]
+    end
+  end
+
   it "does not return subclass instance on Array subclasses" do
     ArraySpecs::MyArray[1, 2, 3].values_at(0, 1..2, 1).should.instance_of?(Array)
   end
@@ -70,15 +80,5 @@ describe "Array#values_at" do
   it "works when given beginless ranges" do
     [1, 2, 3, 4].values_at((..2)).should == [1, 2, 3]
     [1, 2, 3, 4].values_at((...2)).should == [1, 2]
-  end
-end
-
-describe "Array#values_at with an object that is not a Range" do
-  it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
-    range = mock("range-like")
-    range.should_receive(:begin).and_return(1)
-    range.should_receive(:end).and_return(2)
-    range.should_receive(:exclude_end?).and_return(false)
-    [1, 2, 3, 4].values_at(range).should == [2, 3]
   end
 end

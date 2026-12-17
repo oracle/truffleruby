@@ -220,14 +220,14 @@ describe 'Comparable#clamp' do
       c.clamp(nil...nil).should.equal?(c)
     end
   end
-end
 
-describe "Comparable#clamp with an object that is not a Range" do
-  it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
-    range = mock("range-like")
-    range.should_receive(:begin).and_return(1)
-    range.should_receive(:end).and_return(2)
-    range.should_receive(:exclude_end?).and_return(false)
-    5.clamp(range).should == 2
+  context 'with a Range-like object' do
+    it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
+      range = mock("range-like")
+      range.should_receive(:begin).and_return(1)
+      range.should_receive(:end).and_return(2)
+      range.should_receive(:exclude_end?).and_return(false)
+      5.clamp(range).should == 2
+    end
   end
 end

@@ -317,6 +317,16 @@ describe :string_slice_range, shared: true do
   end
 end
 
+describe :string_slice_range_like_object, shared: true do
+  it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
+    range = mock("range-like")
+    range.should_receive(:begin).and_return(1)
+    range.should_receive(:end).and_return(2)
+    range.should_receive(:exclude_end?).and_return(false)
+    "abcd".send(@method, range).should == "bc"
+  end
+end
+
 describe :string_slice_regexp, shared: true do
   it "returns the matching portion of self" do
     "hello there".send(@method, /[aeiou](.)\1/).should == "ell"

@@ -38,6 +38,18 @@ describe "String#bytesplice" do
     "hello".bytesplice(0...6, "xxx").should == "xxx"
   end
 
+  describe "with a Range-like object" do
+    it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
+      range = mock("range-like")
+      range.should_receive(:begin).and_return(1)
+      range.should_receive(:end).and_return(2)
+      range.should_receive(:exclude_end?).and_return(false)
+      s = "abcd"
+      s.bytesplice(range, "X")
+      s.should == "aXd"
+    end
+  end
+
   it "raises TypeError when integer index is provided without length argument" do
     -> { "hello".bytesplice(0, "xxx") }.should.raise(TypeError, "wrong argument type Integer (expected Range)")
   end
@@ -286,17 +298,5 @@ describe "String#bytesplice with multibyte characters" do
     result = s.bytesplice(1..2, sub, 3..5)
     result.should == "hんlo"
     result.encoding.should == Encoding::UTF_8
-  end
-end
-
-describe "String#bytesplice with an object that is not a Range" do
-  it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
-    range = mock("range-like")
-    range.should_receive(:begin).and_return(1)
-    range.should_receive(:end).and_return(2)
-    range.should_receive(:exclude_end?).and_return(false)
-    s = +"abcd"
-    s.bytesplice(range, "X")
-    s.should == "aXd"
   end
 end

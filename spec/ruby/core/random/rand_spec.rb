@@ -223,7 +223,7 @@ describe "Random#rand with Range" do
   end
 end
 
-describe "Random#rand with an object that is not a Range" do
+describe "Random#rand with a Range-like object" do
   it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
     range = mock("range-like")
     range.should_receive(:begin).and_return(5)

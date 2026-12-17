@@ -181,6 +181,16 @@ describe "Kernel#rand" do
     rand(Time.now..Time.now).should.instance_of?(Time)
   end
 
+  context "given a Range-like object" do
+    it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
+      range = mock("range-like")
+      range.should_receive(:begin).and_return(5)
+      range.should_receive(:end).and_return(5)
+      range.should_receive(:exclude_end?).and_return(false)
+      rand(range).should == 5
+    end
+  end
+
   it "is random on boot" do
     results = 2.times.map {
       out = ruby_exe('p rand', options: '--disable-gems')
@@ -195,15 +205,5 @@ end
 describe "Kernel.rand" do
   it "is a public method" do
     Kernel.public_methods(false).should.include?(:rand)
-  end
-end
-
-describe "Kernel#rand with an object that is not a Range" do
-  it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
-    range = mock("range-like")
-    range.should_receive(:begin).and_return(5)
-    range.should_receive(:end).and_return(5)
-    range.should_receive(:exclude_end?).and_return(false)
-    rand(range).should == 5
   end
 end

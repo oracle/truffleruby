@@ -42,6 +42,16 @@ describe "MatchData#values_at" do
     end
   end
 
+  context "when passed a Range-like object" do
+    it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
+      range = mock("range-like")
+      range.should_receive(:begin).and_return(1)
+      range.should_receive(:end).and_return(2)
+      range.should_receive(:exclude_end?).and_return(false)
+      /(a)(b)(c)/.match("abc").values_at(range).should == ["a", "b"]
+    end
+  end
+
   context "when passed names" do
     it 'slices captures with the given names' do
       /(?<a>.)(?<b>.)(?<c>.)/.match('012').values_at(:c, :a).should == ['2', '0']
@@ -72,15 +82,5 @@ describe "MatchData#values_at" do
     -> {
       /(.)(.)(\d+)(\d)/.match("THX1138: The Movie").values_at(Object.new)
     }.should.raise(TypeError, "no implicit conversion of Object into Integer")
-  end
-end
-
-describe "MatchData#values_at with an object that is not a Range" do
-  it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
-    range = mock("range-like")
-    range.should_receive(:begin).and_return(1)
-    range.should_receive(:end).and_return(2)
-    range.should_receive(:exclude_end?).and_return(false)
-    /(a)(b)(c)/.match("abc").values_at(range).should == ["a", "b"]
   end
 end

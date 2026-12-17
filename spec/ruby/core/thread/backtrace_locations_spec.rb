@@ -67,6 +67,16 @@ describe "Thread#backtrace_locations" do
     locations2.map(&:to_s)[eval("(2..)")].should == locations1[(..5)].map(&:to_s)[eval("(2..)")]
   end
 
+  context "with a Range-like object" do
+    it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
+      range = mock("range-like")
+      range.should_receive(:begin).and_return(0)
+      range.should_receive(:end).and_return(0)
+      range.should_receive(:exclude_end?).and_return(false)
+      Thread.current.backtrace_locations(range).size.should == 1
+    end
+  end
+
   it "returns nil if omitting more locations than available" do
     Thread.current.backtrace_locations(100).should == nil
     Thread.current.backtrace_locations(100..-1).should == nil
@@ -92,15 +102,5 @@ describe "Thread#backtrace_locations" do
   it "coerces the arguments to integers" do
     Thread.current.backtrace_locations(1.1, 1.1).map(&:to_s).should == Thread.current.backtrace_locations(1, 1).map(&:to_s)
     Thread.current.backtrace_locations(1.1..1.1).map(&:to_s).should == Thread.current.backtrace_locations(1..1).map(&:to_s)
-  end
-end
-
-describe "Thread#backtrace_locations with an object that is not a Range" do
-  it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
-    range = mock("range-like")
-    range.should_receive(:begin).and_return(0)
-    range.should_receive(:end).and_return(0)
-    range.should_receive(:exclude_end?).and_return(false)
-    Thread.current.backtrace_locations(range).size.should == 1
   end
 end

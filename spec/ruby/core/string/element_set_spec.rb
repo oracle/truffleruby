@@ -433,6 +433,18 @@ describe "String#[]= with a Range index" do
   end
 end
 
+describe "String#[]= with a Range-like object" do
+  it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
+    range = mock("range-like")
+    range.should_receive(:begin).and_return(1)
+    range.should_receive(:end).and_return(2)
+    range.should_receive(:exclude_end?).and_return(false)
+    s = +"abcd"
+    s[range] = "X"
+    s.should == "aXd"
+  end
+end
+
 describe "String#[]= with Integer index, count" do
   it "starts at idx and overwrites count characters before inserting the rest of other_str" do
     a = "hello"
@@ -585,17 +597,5 @@ describe "String#[]= with Integer index, count" do
     str = "あれ"
     rep = "が".encode Encoding::EUC_JP
     -> { str[0, 1] = rep }.should.raise(Encoding::CompatibilityError)
-  end
-end
-
-describe "String#[]= with an object that is not a Range" do
-  it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
-    range = mock("range-like")
-    range.should_receive(:begin).and_return(1)
-    range.should_receive(:end).and_return(2)
-    range.should_receive(:exclude_end?).and_return(false)
-    s = +"abcd"
-    s[range] = "X"
-    s.should == "aXd"
   end
 end

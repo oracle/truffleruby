@@ -41,6 +41,16 @@ describe "Struct#values_at" do
     end
   end
 
+  context "when passed a Range-like object" do
+    it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
+      range = mock("range-like")
+      range.should_receive(:begin).and_return(1)
+      range.should_receive(:end).and_return(2)
+      range.should_receive(:exclude_end?).and_return(false)
+      @movie.values_at(range).should == ['Chan-wook Park', 2002]
+    end
+  end
+
   it "supports multiple integer Ranges" do
     @movie.values_at(0..2, 1..2).should == ['Sympathy for Mr. Vengeance', 'Chan-wook Park', 2002, 'Chan-wook Park', 2002]
   end
@@ -55,15 +65,5 @@ describe "Struct#values_at" do
 
   it "fails when passed unsupported types" do
     -> { @movie.values_at('make') }.should.raise(TypeError, "no implicit conversion of String into Integer")
-  end
-end
-
-describe "Struct#values_at with an object that is not a Range" do
-  it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
-    range = mock("range-like")
-    range.should_receive(:begin).and_return(1)
-    range.should_receive(:end).and_return(2)
-    range.should_receive(:exclude_end?).and_return(false)
-    Struct.new(:a, :b, :c).new(1, 2, 3).values_at(range).should == [2, 3]
   end
 end

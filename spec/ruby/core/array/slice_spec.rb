@@ -119,6 +119,18 @@ describe "Array#slice!" do
     -> { a.slice!(from .. "b") }.should.raise(TypeError)
   end
 
+  describe "with a Range-like object" do
+    it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
+      range = mock("range-like")
+      range.should_receive(:begin).and_return(1)
+      range.should_receive(:end).and_return(2)
+      range.should_receive(:exclude_end?).and_return(false)
+      a = [1, 2, 3, 4]
+      a.slice!(range).should == [2, 3]
+      a.should == [1, 4]
+    end
+  end
+
   it "returns last element for consecutive calls at zero index" do
     a = [ 1, 2, 3 ]
     a.slice!(0).should == 1
@@ -215,17 +227,5 @@ end
 describe "Array#slice" do
   it "is an alias of Array#[]" do
     Array.instance_method(:slice).should == Array.instance_method(:[])
-  end
-end
-
-describe "Array#slice! with an object that is not a Range" do
-  it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
-    range = mock("range-like")
-    range.should_receive(:begin).and_return(1)
-    range.should_receive(:end).and_return(2)
-    range.should_receive(:exclude_end?).and_return(false)
-    a = [1, 2, 3, 4]
-    a.slice!(range).should == [2, 3]
-    a.should == [1, 4]
   end
 end
