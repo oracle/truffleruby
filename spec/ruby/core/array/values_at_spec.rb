@@ -50,6 +50,11 @@ describe "Array#values_at" do
       [0, 1].values_at(2..4).should == [nil, nil, nil]
     end
 
+    it "raises RangeError if any element of the range is negative and out of range" do
+      -> { [1, 2, 3].values_at(-4..2) }.should.raise(RangeError, "-4..2 out of range")
+      -> { [1, 2, 3].values_at(-4..-2) }.should.raise(RangeError, "-4..-2 out of range")
+    end
+
     describe "on an empty array" do
       it "fills with nils if the index is out of the range" do
         [].values_at(0..2).should == [nil, nil, nil]
@@ -65,6 +70,15 @@ describe "Array#values_at" do
       range.should_receive(:end).and_return(2)
       range.should_receive(:exclude_end?).and_return(false)
       [1, 2, 3, 4].values_at(range).should == [2, 3]
+    end
+
+    it "uses #inspect of the object in the RangeError message when out of range" do
+      range = mock("range-like")
+      range.should_receive(:begin).and_return(-5)
+      range.should_receive(:end).and_return(2)
+      range.should_receive(:exclude_end?).and_return(false)
+      range.should_receive(:inspect).and_return("<range-like>")
+      -> { [1, 2, 3].values_at(range) }.should.raise(RangeError, "<range-like> out of range")
     end
   end
 

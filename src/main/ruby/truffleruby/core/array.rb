@@ -1393,7 +1393,7 @@ class Array
       elsif (range = Primitive.is_a?(elem, Range) ? elem : Truffle::RangeOperations.range_values(elem))
         start, length = Primitive.range_normalized_start_length(range, size)
         finish = start + length - 1
-        next if start < 0
+        raise RangeError, "#{elem.inspect} out of range" if start < 0
         next if finish < start
         start.upto(finish) { |i| out << at(i) }
       else
