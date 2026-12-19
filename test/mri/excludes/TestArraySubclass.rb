@@ -43,5 +43,4 @@ exclude :test_sort_with_callcc, "RuntimeError: Continuations are unsupported on 
 exclude :test_times, "[ArgumentError] exception expected, not #<RangeError: new array size too large>."
 exclude :test_union, "Failed assertion, no message given."
 exclude :test_uniq_bang_with_freeze, "frozen during comparison."
-exclude :test_values_at_ary_modify, "TypeError: no implicit conversion of Object into Integer"
 exclude :test_zip_method_missing_block, "TypeError: wrong argument type Object (must respond to :each)"
