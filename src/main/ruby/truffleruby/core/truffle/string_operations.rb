@@ -350,7 +350,9 @@ module Truffle
         raise IndexError, "unable to find character at: #{index}"
       end
 
-      if count
+      if Primitive.undefined?(count)
+        bs = index == string.size ? 0 : Primitive.string_character_index_to_byte_index(string, index + 1) - bi
+      else
         count = Primitive.convert_with_to_int count
 
         if count < 0
@@ -363,8 +365,6 @@ module Truffle
         else
           bs = Primitive.string_character_index_to_byte_index(string, total) - bi
         end
-      else
-        bs = index == string.size ? 0 : Primitive.string_character_index_to_byte_index(string, index + 1) - bi
       end
 
       replacement = Primitive.convert_with_to_str(replacement)
@@ -384,11 +384,11 @@ module Truffle
       Primitive.string_splice(string, replacement, start, index.bytesize, enc)
     end
 
-    def self.assign_range(string, range, replacement)
+    def self.assign_range(string, range, replacement, original_range = range)
       start, length = Primitive.range_normalized_start_length(range, string.size)
       stop = start + length - 1
 
-      raise RangeError, "#{range} out of range" if start < 0 or start > string.size
+      raise RangeError, "#{original_range.inspect} out of range" if start < 0 or start > string.size
 
       bi = Primitive.string_character_index_to_byte_index(string, start)
       raise IndexError, "unable to find character at: #{start}" unless bi
@@ -408,10 +408,10 @@ module Truffle
     end
 
     def self.assign_regexp(string, index, count, replacement)
-      if count
-        count = Primitive.convert_with_to_int count
-      else
+      if Primitive.undefined?(count)
         count = 0
+      else
+        count = Primitive.convert_with_to_int count
       end
 
       if match = Truffle::RegexpOperations.match(index, string)

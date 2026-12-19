@@ -907,31 +907,32 @@ class String
 
     if Primitive.undefined?(replacement)
       replacement = count_or_replacement
-      count = nil
+
+      case index
+      when Integer
+        Truffle::StringOperations.assign_index(self, index, undefined, replacement)
+      when String
+        Truffle::StringOperations.assign_string(self, index, replacement)
+      when Range
+        Truffle::StringOperations.assign_range(self, index, replacement)
+      when Regexp
+        Truffle::StringOperations.assign_regexp(self, index, undefined, replacement)
+      else
+        if (range = Truffle::RangeOperations.range_values(index))
+          Truffle::StringOperations.assign_range(self, range, replacement, index)
+        else
+          index = Primitive.convert_with_to_int(index)
+          Truffle::StringOperations.assign_index(self, index, undefined, replacement)
+        end
+      end
     else
       count = count_or_replacement
-    end
 
-    case index
-    when Integer
-      Truffle::StringOperations.assign_index(self, index, count, replacement)
-    when String
-      Truffle::StringOperations.assign_string(self, index, replacement)
-    when Range
-      Truffle::StringOperations.assign_range(self, index, replacement)
-    when Regexp
-      Truffle::StringOperations.assign_regexp(self, index, count, replacement)
-    else
-      if !count && (range = Truffle::RangeOperations.range_values(index))
-        return Truffle::StringOperations.assign_range(self, range, replacement)
-      end
-
-      index = Primitive.convert_with_to_int index
-
-      if count
-        return self[index, count] = replacement
+      if Primitive.is_a?(index, Regexp)
+        Truffle::StringOperations.assign_regexp(self, index, count, replacement)
       else
-        return self[index] = replacement
+        index = Primitive.convert_with_to_int(index)
+        Truffle::StringOperations.assign_index(self, index, count, replacement)
       end
     end
 

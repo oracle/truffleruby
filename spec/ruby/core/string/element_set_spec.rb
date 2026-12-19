@@ -197,6 +197,10 @@ describe "String#[]= with String index" do
     rep = "が".encode Encoding::EUC_JP
     -> { str["れ"] = rep }.should.raise(Encoding::CompatibilityError)
   end
+
+  it "raises a TypeError when given a second argument" do
+    -> { "abc"["a", 1] = "x" }.should.raise(TypeError, "no implicit conversion of String into Integer")
+  end
 end
 
 describe "String#[]= with a Regexp index" do
@@ -431,6 +435,10 @@ describe "String#[]= with a Range index" do
     rep = "が".encode Encoding::EUC_JP
     -> { str[0..1] = rep }.should.raise(Encoding::CompatibilityError)
   end
+
+  it "raises a TypeError when given a second argument" do
+    -> { "abc"[0..1, 1] = "x" }.should.raise(TypeError, "no implicit conversion of Range into Integer")
+  end
 end
 
 describe "String#[]= with a Range-like object" do
@@ -439,9 +447,36 @@ describe "String#[]= with a Range-like object" do
     range.should_receive(:begin).and_return(1)
     range.should_receive(:end).and_return(2)
     range.should_receive(:exclude_end?).and_return(false)
-    s = +"abcd"
+    s = "abcd"
     s[range] = "X"
     s.should == "aXd"
+  end
+
+  it "returns the replacement string" do
+    range = mock("range-like")
+    range.should_receive(:begin).and_return(1)
+    range.should_receive(:end).and_return(2)
+    range.should_receive(:exclude_end?).and_return(false)
+    s = "abcd"
+    s.[]=(range, "X").should == "X"
+    s.should == "aXd"
+  end
+
+  it "uses #inspect of the object in the RangeError message when out of range" do
+    range = mock("range-like")
+    range.should_receive(:begin).and_return(-5)
+    range.should_receive(:end).and_return(-3)
+    range.should_receive(:exclude_end?).and_return(false)
+    range.should_receive(:inspect).and_return("<range-like>")
+    -> { "abc"[range] = "X" }.should.raise(RangeError, "<range-like> out of range")
+  end
+
+  it "raises a TypeError when given a second argument" do
+    range = mock("range-like")
+    range.should_not_receive(:begin)
+    range.should_not_receive(:end)
+    range.should_not_receive(:exclude_end?)
+    -> { "abcd"[range, nil] = "X" }.should.raise(TypeError, "no implicit conversion of MockObject into Integer")
   end
 end
 
