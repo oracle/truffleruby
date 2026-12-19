@@ -1674,7 +1674,8 @@ class Array
     Primitive.check_frozen self
 
     if Primitive.undefined? length
-      if (range = Truffle::RangeOperations.range_values(start))
+      if !Primitive.is_a?(start, Integer) &&
+         (range = Primitive.is_a?(start, Range) ? start : Truffle::RangeOperations.range_values(start))
         out = self[range]
 
         range_start, range_length = Primitive.range_normalized_start_length(range, size)
