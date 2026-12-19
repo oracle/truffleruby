@@ -1388,15 +1388,16 @@ class Array
 
     args.each do |elem|
       # Cannot use #[] because of subtly different errors
-      if (range = Truffle::RangeOperations.range_values(elem))
+      if Primitive.is_a?(elem, Integer)
+        out << at(elem)
+      elsif (range = Primitive.is_a?(elem, Range) ? elem : Truffle::RangeOperations.range_values(elem))
         start, length = Primitive.range_normalized_start_length(range, size)
         finish = start + length - 1
         next if start < 0
         next if finish < start
         start.upto(finish) { |i| out << at(i) }
       else
-        i = Primitive.rb_num2int elem
-        out << at(i)
+        out << at(elem)
       end
     end
 
