@@ -461,10 +461,8 @@ class Array
     if Primitive.undefined?(index) || !index
       left = 0
       right = size
-    elsif (range = Truffle::RangeOperations.range_values(index))
-      raise TypeError, 'length invalid with range' unless Primitive.undefined?(length)
-
-      index = range
+    elsif Primitive.undefined?(length) && !Primitive.is_a?(index, Integer) &&
+          (range = Primitive.is_a?(index, Range) ? index : Truffle::RangeOperations.range_values(index))
       left, length = Primitive.range_normalized_start_length(range, size)
       raise RangeError, "#{index.inspect} out of range" if left < 0
       right = left + length

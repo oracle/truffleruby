@@ -284,7 +284,7 @@ describe "Array#fill with (filler, range)" do
   end
 
   it "raises a TypeError with range and length argument" do
-    -> { [].fill('x', 0 .. 2, 5) }.should.raise(TypeError)
+    -> { [].fill('x', 0 .. 2, 5) }.should.raise(TypeError, "no implicit conversion of Range into Integer")
   end
 
   it "replaces elements between the (-m)th to the last and the (n+1)th from the first if given an range m..n where m < 0 and n >= 0" do
@@ -373,12 +373,21 @@ describe "Array#fill with (filler, range)" do
   end
 end
 
-describe "Array#fill with an object that is not a Range" do
+describe "Array#fill with (filler, Range-like object)" do
   it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
     range = mock("range-like")
     range.should_receive(:begin).and_return(1)
     range.should_receive(:end).and_return(2)
     range.should_receive(:exclude_end?).and_return(false)
     [1, 2, 3, 4].fill(0, range).should == [1, 0, 0, 4]
+  end
+
+  it "uses #inspect of the object in the RangeError message when out of range" do
+    range = mock("range-like")
+    range.should_receive(:begin).and_return(-5)
+    range.should_receive(:end).and_return(-3)
+    range.should_receive(:exclude_end?).and_return(false)
+    range.should_receive(:inspect).and_return("<range-like>")
+    -> { [1, 2, 3].fill('x', range) }.should.raise(RangeError, "<range-like> out of range")
   end
 end
