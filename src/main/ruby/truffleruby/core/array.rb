@@ -1676,18 +1676,16 @@ class Array
     if Primitive.undefined? length
       if !Primitive.is_a?(start, Integer) &&
          (range = Primitive.is_a?(start, Range) ? start : Truffle::RangeOperations.range_values(start))
-        out = self[range]
-
         range_start, range_length = Primitive.range_normalized_start_length(range, size)
-        range_end = range_start + range_length - 1
-        if range_end >= size
-          range_end = size - 1
+        return nil if range_start < 0 || range_start > size
+        return [] if range_length <= 0 || range_start == size
+
+        if range_start + range_length > size
           range_length = size - range_start
         end
 
-        if range_start < size && range_start >= 0 && range_end < size && range_end >= 0 && range_length > 0
-          delete_range(range_start, range_length)
-        end
+        out = self[range_start, range_length]
+        delete_range(range_start, range_length)
       else
         # make sure that negative values are not passed through to the
         # []= assignment
