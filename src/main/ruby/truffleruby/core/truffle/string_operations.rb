@@ -360,7 +360,9 @@ module Truffle
         end
 
         total = index + count
-        if total >= string.size
+        if count == 0
+          bs = 0
+        elsif total >= string.size
           bs = string.bytesize - bi
         else
           bs = Primitive.string_character_index_to_byte_index(string, total) - bi
@@ -386,25 +388,10 @@ module Truffle
 
     def self.assign_range(string, range, replacement, original_range = range)
       start, length = Primitive.range_normalized_start_length(range, string.size)
-      stop = start + length - 1
+      raise RangeError, "#{original_range.inspect} out of range" if start < 0 || start > string.size
 
-      raise RangeError, "#{original_range.inspect} out of range" if start < 0 or start > string.size
-
-      bi = Primitive.string_character_index_to_byte_index(string, start)
-      raise IndexError, "unable to find character at: #{start}" unless bi
-
-      if stop < start
-        bs = 0
-      elsif stop >= string.size
-        bs = string.bytesize - bi
-      else
-        bs = Primitive.string_character_index_to_byte_index(string, stop + 1) - bi
-      end
-
-      replacement = Primitive.convert_with_to_str(replacement)
-      enc = Primitive.encoding_ensure_compatible_str string, replacement
-
-      Primitive.string_splice(string, replacement, bi, bs, enc)
+      length = 0 if length < 0
+      assign_index(string, start, length, replacement)
     end
 
     def self.assign_regexp(string, index, count, replacement)
