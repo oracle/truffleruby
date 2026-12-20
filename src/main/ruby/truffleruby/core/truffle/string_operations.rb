@@ -395,16 +395,18 @@ module Truffle
     end
 
     def self.assign_regexp(string, index, count, replacement)
-      if Primitive.undefined?(count)
-        count = 0
-      else
-        count = Primitive.convert_with_to_int count
-      end
-
       if match = Truffle::RegexpOperations.match(index, string)
         ms = match.size
       else
-        raise IndexError, 'regexp does not match'
+        raise IndexError, 'regexp not matched'
+      end
+
+      if Primitive.undefined?(count)
+        count = 0
+      elsif Primitive.is_a?(count, String) || Primitive.is_a?(count, Symbol)
+        count = name_to_backref_number(match, index, count)
+      else
+        count = Primitive.convert_with_to_int count
       end
 
       count += ms if count < 0 and -count < ms
@@ -423,6 +425,21 @@ module Truffle
       bs = Primitive.string_character_index_to_byte_index(string, match.end(count)) - bi
 
       Primitive.string_splice(string, replacement, bi, bs, enc)
+    end
+
+    # MRI: match_name_to_backref_number
+    def self.name_to_backref_number(match, regexp, name)
+      name_and_backrefs = Primitive.regexp_names(regexp).assoc(name.to_sym)
+      raise IndexError, "undefined group name reference: #{name}" unless name_and_backrefs
+
+      # for duplicate group names, pick the last group that actually matched
+      backrefs = name_and_backrefs[1]
+      backrefs.reverse_each do |n|
+        return n if match.bytebegin(n) # optional group may not match
+      end
+
+      # if none matched, return the last group index to report it as unmatched
+      backrefs.last
     end
 
     def self.inspect_char(string, enc, result_encoding, ascii, unicode, index, char, result)

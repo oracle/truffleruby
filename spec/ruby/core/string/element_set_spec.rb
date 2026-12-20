@@ -282,6 +282,50 @@ describe "String#[]= with a Regexp index" do
         str2.should == str1
       end
     end
+
+    it "replaces the named capture when the second argument is a String" do
+      str = "abc"
+      str[/a(?<g>b)c/, "g"] = "x"
+      str.should == "axc"
+    end
+
+    it "replaces the named capture when the second argument is a Symbol" do
+      str = "abc"
+      str[/a(?<g>b)c/, :g] = "x"
+      str.should == "axc"
+    end
+
+    it "replaces the last matched capture for duplicate group names" do
+      str = "abc"
+      str[/(?<g>a)(?<g>b)/, "g"] = "x"
+      str.should == "axc"
+
+      str = "ab"
+      str[/(?<g>a)|(?<g>z)/, "g"] = "x"
+      str.should == "xb"
+
+      str = "abc"
+      str[/(?<g>a(?<g>b))/, "g"] = "x"
+      str.should == "axc"
+    end
+
+    it "raises an IndexError if there is no capture for the given name" do
+      -> { "abc"[/(?<g>a)/, "non"] = "x" }.should.raise(IndexError, "undefined group name reference: non")
+      -> { "abc"[/(?<g>a)/, :non] = "x" }.should.raise(IndexError, "undefined group name reference: non")
+      -> { "abc"[/(?<g>a)/, ""] = "x" }.should.raise(IndexError, "undefined group name reference: ")
+    end
+
+    it "raises an IndexError when the optional named capture does not match" do
+      str = "a b c"
+      -> { str[/a (?<b>b) (?<opt>Z)?/, "opt"] = "d" }.should.raise(IndexError, "regexp group 2 not matched")
+      str.should == "a b c"
+    end
+
+    it "checks the match before resolving the capture index or name" do
+      ref = mock("ref")
+      -> { "abc"[/def/, ref] = "x" }.should.raise(IndexError, "regexp not matched")
+      -> { "abc"[/(?<g>z)/, "non"] = "x" }.should.raise(IndexError, "regexp not matched")
+    end
   end
 
   it "replaces characters with a multibyte character" do
