@@ -48,6 +48,15 @@ describe "String#bytesplice" do
       s.bytesplice(range, "X")
       s.should == "aXd"
     end
+
+    it "uses #inspect of the object in the RangeError message when out of range" do
+      range = mock("range-like")
+      range.should_receive(:begin).and_return(-5)
+      range.should_receive(:end).and_return(-3)
+      range.should_receive(:exclude_end?).and_return(false)
+      range.should_receive(:inspect).and_return("<range-like>")
+      -> { "abc".bytesplice(range, "X") }.should.raise(RangeError, "<range-like> out of range")
+    end
   end
 
   it "raises TypeError when integer index is provided without length argument" do
@@ -102,6 +111,27 @@ describe "String#bytesplice" do
     "hello".bytesplice(1..2, "HELLO", 0..-1).should == "hHELLOlo"
     "hello".bytesplice(1..2, "HELLO", 0...5).should == "hHELLOlo"
     "hello".bytesplice(1..2, "HELLO", 0...6).should == "hHELLOlo"
+  end
+
+  describe "with a Range-like str range" do
+    it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
+      str_range = mock("str-range-like")
+      str_range.should_receive(:begin).and_return(1)
+      str_range.should_receive(:end).and_return(2)
+      str_range.should_receive(:exclude_end?).and_return(false)
+
+      "abcd".bytesplice(1..2, "WXYZ", str_range).should == "aXYd"
+    end
+
+    it "uses #inspect of the object in the RangeError message when out of range" do
+      str_range = mock("str-range-like")
+      str_range.should_receive(:begin).and_return(-5)
+      str_range.should_receive(:end).and_return(-3)
+      str_range.should_receive(:exclude_end?).and_return(false)
+      str_range.should_receive(:inspect).and_return("<str-range-like>")
+
+      -> { "abc".bytesplice(0..1, "XYZ", str_range) }.should.raise(RangeError, "<str-range-like> out of range")
+    end
   end
 
   it "raises ArgumentError when integer str index is provided without str length argument" do

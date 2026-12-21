@@ -264,7 +264,7 @@ module Truffle
 
       if bytesize < start || start < 0
         if is_range
-          raise RangeError, "#{index_or_range} out of range"
+          raise RangeError, "#{index_or_range.inspect} out of range"
         else
           raise IndexError, "index #{index_or_range} out of string"
         end
