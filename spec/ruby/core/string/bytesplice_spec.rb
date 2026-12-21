@@ -63,6 +63,14 @@ describe "String#bytesplice" do
     -> { "hello".bytesplice(0, "xxx") }.should.raise(TypeError, "wrong argument type Integer (expected Range)")
   end
 
+  it "raises TypeError when 3 arguments are given and the first argument is neither an Integer nor a Range" do
+    offset = Object.new
+    -> { "hello".bytesplice(offset, 1, "xxx") }.should.raise(TypeError, "wrong argument type Object (expected Range)")
+
+    range = Object.new
+    -> { "hello".bytesplice(range, "xxx", 0..0) }.should.raise(TypeError, "wrong argument type Object (expected Range)")
+  end
+
   it "replaces on an empty string" do
     "".bytesplice(0, 0, "").should == ""
     "".bytesplice(0, 0, "xxx").should == "xxx"

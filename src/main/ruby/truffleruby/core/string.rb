@@ -72,9 +72,6 @@ class String
   end
 
   def bytesplice(index_or_range, *args)
-    range = Truffle::RangeOperations.range_values(index_or_range)
-    is_range = !Primitive.nil?(range)
-
     length = undefined
     str_index_or_range = undefined
     str_length = undefined
@@ -82,10 +79,10 @@ class String
     when 1
       str = args[0]
     when 2
-      if is_range
-        str, str_index_or_range = args
-      else
+      if Primitive.is_a?(index_or_range, Integer)
         length, str = args
+      else
+        str, str_index_or_range = args
       end
     when 4
       length, str, str_index_or_range, str_length = args
@@ -94,14 +91,19 @@ class String
     end
 
     if Primitive.undefined?(length)
-      raise TypeError, "wrong argument type #{Primitive.class(index_or_range)} (expected Range)" unless is_range
+      range = Truffle::RangeOperations.range_values(index_or_range)
+      if Primitive.nil?(range)
+        raise TypeError, "wrong argument type #{Primitive.class(index_or_range)} (expected Range)"
+      end
 
       start, len = Primitive.range_normalized_start_length(range, bytesize)
       len = Primitive.max(0, len)
+      is_range = true
     else
       start = Primitive.convert_with_to_int(index_or_range)
       start += bytesize if start < 0
       len = Primitive.convert_with_to_int(length)
+      is_range = false
     end
 
     str = Primitive.convert_with_to_str(str)
