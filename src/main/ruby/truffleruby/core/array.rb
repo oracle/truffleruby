@@ -203,6 +203,22 @@ class Array
     res
   end
 
+  private def index_fallback(index)
+    if !Primitive.is_a?(index, Integer) && (range = Truffle::RangeOperations.range_values(index))
+      self[range]
+    else
+      at(index)
+    end
+  end
+
+  private def set_index_fallback(start, value)
+    if !Primitive.is_a?(start, Integer) && (range = Truffle::RangeOperations.range_values(start))
+      self[range] = value
+    else
+      self[Primitive.rb_num2int(start)] = value
+    end
+  end
+
   def assoc(obj)
     each do |x|
       if x = Truffle::Type.rb_check_convert_type(x, Array, :to_ary)
