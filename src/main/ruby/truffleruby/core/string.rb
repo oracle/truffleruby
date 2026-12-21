@@ -91,7 +91,7 @@ class String
     end
 
     if Primitive.undefined?(length)
-      range = Truffle::RangeOperations.range_values(index_or_range)
+      range = Primitive.is_a?(index_or_range, Range) ? index_or_range : Truffle::RangeOperations.range_values(index_or_range)
       if Primitive.nil?(range)
         raise TypeError, "wrong argument type #{Primitive.class(index_or_range)} (expected Range)"
       end
@@ -110,7 +110,7 @@ class String
 
     if !Primitive.undefined?(str_index_or_range)
       if Primitive.undefined?(str_length)
-        str_range = Truffle::RangeOperations.range_values(str_index_or_range)
+        str_range = Primitive.is_a?(str_index_or_range, Range) ? str_index_or_range : Truffle::RangeOperations.range_values(str_index_or_range)
         if Primitive.nil?(str_range)
           raise TypeError, "wrong argument type #{Primitive.class(str_index_or_range)} (expected Range)"
         end
