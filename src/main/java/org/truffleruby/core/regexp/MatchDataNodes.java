@@ -38,7 +38,6 @@ import org.truffleruby.annotations.Primitive;
 import org.truffleruby.builtins.PrimitiveArrayArgumentsNode;
 import org.truffleruby.core.array.ArrayUtils;
 import org.truffleruby.core.array.RubyArray;
-import org.truffleruby.core.cast.ToIntNode;
 import org.truffleruby.core.cast.ToLongNode;
 import org.truffleruby.core.encoding.RubyEncoding;
 import org.truffleruby.core.klass.RubyClass;
@@ -378,15 +377,8 @@ public abstract class MatchDataNodes {
                         "isNotRubyString(index)",
                         "!isRubyRange(index)" })
         Object getIndexCoerce(RubyMatchData matchData, Object index, NotProvided length,
-                @Cached @Exclusive DispatchNode rangeValuesNode,
-                @Cached ToIntNode toIntNode) {
-            // MRI: rb_range_beg_len in match_aref, for a range-like object
-            final Object range = rangeValuesNode.call(coreLibrary().truffleRangeOperationsModule, "range_values",
-                    index);
-            if (range != nil) {
-                return execute(matchData, range, NotProvided.INSTANCE);
-            }
-            return executeGetIndex(matchData, toIntNode.execute(index), NotProvided.INSTANCE);
+                @Cached DispatchNode callIndexFallback) {
+            return callIndexFallback.call(matchData, "index_fallback", index);
         }
 
         @Specialization(guards = { "wasProvided(length)", "!isInteger(index) || !isInteger(length)" })

@@ -180,6 +180,14 @@ class MatchData
 
   private
 
+  def index_fallback(index)
+    if !Primitive.is_a?(index, Integer) && (range = Truffle::RangeOperations.range_values(index))
+      self[range]
+    else
+      self[Primitive.rb_num2int(index)]
+    end
+  end
+
   def backref_from_arg(index)
     if Primitive.is_a?(index, String) || Primitive.is_a?(index, Symbol)
       names_to_backref = Hash[Primitive.regexp_names(self.regexp)]
