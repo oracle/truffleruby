@@ -1348,4 +1348,12 @@ class String
     require 'unicode_normalize/normalize.rb' unless defined? UnicodeNormalize
     UnicodeNormalize.normalized?(self, form)
   end
+
+  private def index_fallback(index)
+    if (range = Truffle::RangeOperations.range_values(index))
+      self[range]
+    else
+      self[Primitive.rb_num2long(index)]
+    end
+  end
 end

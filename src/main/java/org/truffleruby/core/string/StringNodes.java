@@ -438,21 +438,8 @@ public abstract class StringNodes {
                         "!isRubyRegexp(index)",
                         "isNotRubyString(index)" })
         Object getIndex(Object string, Object index, NotProvided length,
-                @Cached @Exclusive DispatchNode rangeValuesNode,
-                @Cached @Exclusive DispatchNode sliceRangeNode,
-                @Cached @Shared ToLongNode toLongNode,
-                @Cached @Shared RubyStringLibrary strings) {
-            // MRI: rb_range_beg_len in rb_str_aref, for a range-like object
-            final Object range = rangeValuesNode.call(coreLibrary().truffleRangeOperationsModule, "range_values",
-                    index);
-            if (range != nil) {
-                return sliceRangeNode.call(string, "[]", range);
-            }
-            long indexLong = toLongNode.execute(this, index);
-            int indexInt = (int) indexLong;
-            return indexInt != indexLong
-                    ? outOfBoundsNil()
-                    : getIndex(string, indexInt, length, strings);
+                @Cached @Exclusive DispatchNode callIndexFallback) {
+            return callIndexFallback.call(string, "index_fallback", index);
         }
 
         // endregion
