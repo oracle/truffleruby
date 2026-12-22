@@ -133,9 +133,11 @@ class MatchData
     size = self.size
 
     indexes.each do |elem|
-      if Primitive.is_a?(elem, String) || Primitive.is_a?(elem, Symbol)
+      if Primitive.is_a?(elem, Integer)
         out << self[elem]
-      elsif (range = Truffle::RangeOperations.range_values(elem))
+      elsif Primitive.is_a?(elem, String) || Primitive.is_a?(elem, Symbol)
+        out << self[elem]
+      elsif (range = Primitive.is_a?(elem, Range) ? elem : Truffle::RangeOperations.range_values(elem))
         start, length = Primitive.range_normalized_start_length(range, size)
         finish = start + length - 1
 
