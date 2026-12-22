@@ -48,7 +48,6 @@ import org.truffleruby.language.objects.IsFrozenNodeGen;
 import org.truffleruby.core.string.StringSupport;
 import org.truffleruby.core.string.StringUtils;
 import org.truffleruby.core.symbol.RubySymbol;
-import org.truffleruby.language.Nil;
 import org.truffleruby.language.NotProvided;
 import org.truffleruby.language.RubyBaseNode;
 import org.truffleruby.language.RubyContextSourceNode;
@@ -410,18 +409,17 @@ public abstract class MatchDataNodes {
                 @Bind Node node,
                 @Cached @Shared ValuesNode getValuesNode,
                 @Cached RangeNodes.NormalizedStartLengthNode startLengthNode,
-                @Cached @Exclusive InlinedConditionProfile negativeStart) {
+                @Cached @Exclusive InlinedConditionProfile startOutOfBoundsProfile) {
             final Object[] values = getValuesNode.execute(matchData);
             final int[] startLength = startLengthNode.execute(range, values.length);
 
             int start = startLength[0];
-            int length = Math.max(startLength[1], 0); // negative length leads to returning an empty array
-
-            if (negativeStart.profile(node, start < 0)) {
-                return Nil.INSTANCE;
+            if (startOutOfBoundsProfile.profile(node, start < 0 || start > values.length)) {
+                return nil;
             }
 
-            int end = Math.min(start + length, values.length);
+            int length = Math.max(startLength[1], 0); // negative length leads to returning an empty array
+            int end = start + Math.min(length, values.length - start);
             return createArray(node, Arrays.copyOfRange(values, start, end));
         }
 
