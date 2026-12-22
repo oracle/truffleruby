@@ -23,6 +23,8 @@ describe "MatchData#values_at" do
 
     it "fills with nil values for range elements larger than the captured values number" do
       /(.)(.)(\d+)(\d)/.match("THX1138: The Movie").values_at(0..5).should == ["HX1138", "H", "X", "113", "8", nil]
+      /(.)(.)(\d+)(\d)/.match("THX1138: The Movie").values_at(5..6).should == [nil, nil]
+      /(.)(.)(\d+)(\d)/.match("THX1138: The Movie").values_at(6..7).should == [nil, nil]
     end
 
     it "raises RangeError if any element of the range is negative and out of range" do

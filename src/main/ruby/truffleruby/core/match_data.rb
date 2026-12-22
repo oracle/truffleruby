@@ -142,12 +142,7 @@ class MatchData
         raise RangeError, "#{elem.inspect} out of range" if start < 0
         next if finish < start # ignore empty ranges
 
-        finish_in_bounds = [finish, size - 1].min
-        start.upto(finish_in_bounds) do |index|
-          out << self[index]
-        end
-
-        (finish_in_bounds + 1).upto(finish) { out << nil }
+        start.upto(finish) { |index| out << self[index] }
       else
         index = Primitive.rb_num2int(elem)
         if index >= size || index < -size
