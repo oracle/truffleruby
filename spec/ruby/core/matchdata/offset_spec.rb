@@ -32,7 +32,28 @@ describe "MatchData#offset" do
     m = /(?<x>q..)?/.match("foobarbaz")
 
     m.offset("x").should == [nil, nil]
+    m.offset(:x).should == [nil, nil]
     m.offset(1).should == [nil, nil]
+  end
+
+  context "when multiple named captures use the same name" do
+    it "returns the character offset for the last match" do
+      m = /(?<a>.)(.)(?<a>\d+)(\d)/.match("THX1138.")
+      m.offset("a").should == [3, 6]
+      m.offset(:a).should == [3, 6]
+    end
+
+    it "returns the character offset for the last matched capture when a later group doesn't match" do
+      m = /(?<a>x)|(?<a>y)/.match("x")
+      m.offset("a").should == [0, 1]
+      m.offset(:a).should == [0, 1]
+    end
+
+    it "returns [nil, nil] when none of the groups match" do
+      m = /(?<a>x)?|(?<a>y)?/.match("z")
+      m.offset("a").should == [nil, nil]
+      m.offset(:a).should == [nil, nil]
+    end
   end
 
   it "returns correct beginning and ending character offset for multi-byte strings" do

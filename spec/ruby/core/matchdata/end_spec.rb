@@ -59,9 +59,24 @@ describe "MatchData#end" do
       end
     end
 
-    it "returns the character offset for the farthest match when multiple named captures use the same name" do
-      match_data = /(?<a>.)(.)(?<a>\d+)(\d)/.match("THX1138.")
-      match_data.end("a").should == 6
+    it "returns nil when the named capture does not match" do
+      /(?<a>x)?/.match("z").end("a").should == nil
+    end
+
+    context "when multiple named captures use the same name" do
+      it "returns the character offset for the last match" do
+        match_data = /(?<a>.)(.)(?<a>\d+)(\d)/.match("THX1138.")
+        match_data.end("a").should == 6
+      end
+
+      it "returns the character offset for the last matched capture when a later group doesn't match" do
+        match_data = /(?<a>x)|(?<a>y)/.match("x")
+        match_data.end("a").should == 1
+      end
+
+      it "returns nil when none of the groups match" do
+        /(?<a>x)?|(?<a>y)?/.match("z").end("a").should == nil
+      end
     end
 
     it "returns the character offset for multi-byte names" do
@@ -91,9 +106,24 @@ describe "MatchData#end" do
       end
     end
 
-    it "returns the character offset for the farthest match when multiple named captures use the same name" do
-      match_data = /(?<a>.)(.)(?<a>\d+)(\d)/.match("THX1138.")
-      match_data.end(:a).should == 6
+    it "returns nil when the named capture does not match" do
+      /(?<a>x)?/.match("z").end(:a).should == nil
+    end
+
+    context "when multiple named captures use the same name" do
+      it "returns the character offset for the last match" do
+        match_data = /(?<a>.)(.)(?<a>\d+)(\d)/.match("THX1138.")
+        match_data.end(:a).should == 6
+      end
+
+      it "returns the character offset for the last matched capture when a later group doesn't match" do
+        match_data = /(?<a>x)|(?<a>y)/.match("x")
+        match_data.end(:a).should == 1
+      end
+
+      it "returns nil when none of the groups match" do
+        /(?<a>x)?|(?<a>y)?/.match("z").end(:a).should == nil
+      end
     end
 
     it "returns the character offset for multi-byte names" do

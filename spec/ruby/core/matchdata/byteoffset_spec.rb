@@ -32,7 +32,28 @@ describe "MatchData#byteoffset" do
     m = /(?<x>q..)?/.match("foobarbaz")
 
     m.byteoffset("x").should == [nil, nil]
+    m.byteoffset(:x).should == [nil, nil]
     m.byteoffset(1).should == [nil, nil]
+  end
+
+  context "when multiple named captures use the same name" do
+    it "returns the byte-based offset for the last match" do
+      m = /(?<a>.)(.)(?<a>\d+)(\d)/.match("THX1138.")
+      m.byteoffset("a").should == [3, 6]
+      m.byteoffset(:a).should == [3, 6]
+    end
+
+    it "returns the byte-based offset for the last matched capture when a later group doesn't match" do
+      m = /(?<a>x)|(?<a>y)/.match("x")
+      m.byteoffset("a").should == [0, 1]
+      m.byteoffset(:a).should == [0, 1]
+    end
+
+    it "returns [nil, nil] when none of the groups match" do
+      m = /(?<a>x)?|(?<a>y)?/.match("z")
+      m.byteoffset("a").should == [nil, nil]
+      m.byteoffset(:a).should == [nil, nil]
+    end
   end
 
   it "returns correct beginning and ending byte-based offset for multi-byte strings" do
