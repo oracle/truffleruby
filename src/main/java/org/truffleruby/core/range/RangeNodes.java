@@ -571,7 +571,10 @@ public abstract class RangeNodes {
         int[] normalizeEndlessRange(RubyObjectRange range, int size,
                 @Cached @Shared ToIntNode toInt) {
             int begin = toInt.execute(range.begin);
-            return new int[]{ begin >= 0 ? begin : begin + size, size - begin };
+            if (negativeBegin.profile(begin < 0)) {
+                begin += size;
+            }
+            return new int[]{ begin, size - begin };
         }
 
         @Specialization(guards = "range.isBounded()")

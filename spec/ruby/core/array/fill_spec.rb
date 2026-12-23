@@ -363,8 +363,12 @@ describe "Array#fill with (filler, range)" do
   it "works with endless ranges" do
     [1, 2, 3, 4].fill('x', eval("(1..)")).should == [1, 'x', 'x', 'x']
     [1, 2, 3, 4].fill('x', eval("(3...)")).should == [1, 2, 3, 'x']
+    [1, 2, 3, 4].fill('x', -2..).should == [1, 2, 'x', 'x']
+    [1, 2, 3, 4].fill('x', -2...).should == [1, 2, 'x', 'x']
     [1, 2, 3, 4].fill(eval("(1..)")) { |x| x + 2 }.should == [1, 3, 4, 5]
     [1, 2, 3, 4].fill(eval("(3...)")) { |x| x + 2 }.should == [1, 2, 3, 5]
+    [1, 2, 3, 4].fill(-2..) { |x| x + 2 }.should == [1, 2, 4, 5]
+    [1, 2, 3, 4].fill(-2...) { |x| x + 2 }.should == [1, 2, 4, 5]
   end
 
   it "works with beginless ranges" do

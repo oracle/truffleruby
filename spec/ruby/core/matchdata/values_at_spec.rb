@@ -33,6 +33,8 @@ describe "MatchData#values_at" do
 
     it "supports endless Range" do
       /(.)(.)(\d+)(\d)/.match("THX1138: The Movie").values_at(0..).should == ["HX1138", "H", "X", "113", "8"]
+      /(.)(.)(\d+)(\d)/.match("THX1138: The Movie").values_at(-2..).should == ["113", "8"]
+      /(.)(.)(\d+)(\d)/.match("THX1138: The Movie").values_at(-2...).should == ["113", "8"]
     end
 
     it "supports beginningless Range" do

@@ -89,6 +89,8 @@ describe "Array#values_at" do
   it "works when given endless ranges" do
     [1, 2, 3, 4].values_at(eval("(1..)")).should == [2, 3, 4]
     [1, 2, 3, 4].values_at(eval("(3...)")).should == [4]
+    [1, 2, 3, 4].values_at(-2..).should == [3, 4]
+    [1, 2, 3, 4].values_at(-2...).should == [3, 4]
   end
 
   it "works when given beginless ranges" do

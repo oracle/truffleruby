@@ -199,6 +199,20 @@ describe "String#slice! Range" do
     "hellö there".slice!(5...-1).should == " ther"
   end
 
+  it "supports endless Range" do
+    s = "hello"
+    s.slice!(2..).should == "llo"
+    s.should == "he"
+
+    s = "hello"
+    s.slice!(-2..).should == "lo"
+    s.should == "hel"
+
+    s = "hello"
+    s.slice!(-2...).should == "lo"
+    s.should == "hel"
+  end
+
 
   it "raises a FrozenError on a frozen instance that is modified" do
     -> { "hello".freeze.slice!(1..3)  }.should.raise(FrozenError)

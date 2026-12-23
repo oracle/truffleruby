@@ -483,6 +483,20 @@ describe "String#[]= with a Range index" do
   it "raises a TypeError when given a second argument" do
     -> { "abc"[0..1, 1] = "x" }.should.raise(TypeError, "no implicit conversion of Range into Integer")
   end
+
+  it "supports endless Range" do
+    str = "hello"
+    str[2..] = "x"
+    str.should == "hex"
+
+    str = "hello"
+    str[-2..] = "x"
+    str.should == "helx"
+
+    str = "hello"
+    str[-2...] = "x"
+    str.should == "helx"
+  end
 end
 
 describe "String#[]= with a Range-like object" do

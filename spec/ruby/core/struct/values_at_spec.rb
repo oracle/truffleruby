@@ -34,6 +34,8 @@ describe "Struct#values_at" do
 
     it "supports endless Range" do
       @movie.values_at(0..).should == ["Sympathy for Mr. Vengeance", "Chan-wook Park", 2002]
+      @movie.values_at(-2..).should == ["Chan-wook Park", 2002]
+      @movie.values_at(-2...).should == ["Chan-wook Park", 2002]
     end
 
     it "supports beginningless Range" do

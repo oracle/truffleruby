@@ -60,6 +60,8 @@ describe "MatchData#[]" do
 
   it "supports endless ranges [start..]" do
     /(.)(.)(\d+)(\d)/.match("THX1138.")[3..].should == %w|113 8|
+    /(.)(.)(\d+)(\d)/.match("THX1138.")[-2..].should == %w|113 8|
+    /(.)(.)(\d+)(\d)/.match("THX1138.")[-2...].should == %w|113 8|
     /(.)(.)(\d+)(\d)/.match("THX1138.")[5..].should == []
     /(.)(.)(\d+)(\d)/.match("THX1138.")[6..].should == nil
     /(.)(.)(\d+)(\d)/.match("THX1138.")[-30..].should == nil

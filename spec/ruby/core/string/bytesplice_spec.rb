@@ -36,6 +36,9 @@ describe "String#bytesplice" do
     "hello".bytesplice(0..-1, "xxx").should == "xxx"
     "hello".bytesplice(0...5, "xxx").should == "xxx"
     "hello".bytesplice(0...6, "xxx").should == "xxx"
+    "hello".bytesplice(2.., "xxx").should == "hexxx"
+    "hello".bytesplice(-2.., "xxx").should == "helxxx"
+    "hello".bytesplice(-2..., "xxx").should == "helxxx"
   end
 
   describe "with a Range-like object" do
@@ -119,6 +122,9 @@ describe "String#bytesplice" do
     "hello".bytesplice(1..2, "HELLO", 0..-1).should == "hHELLOlo"
     "hello".bytesplice(1..2, "HELLO", 0...5).should == "hHELLOlo"
     "hello".bytesplice(1..2, "HELLO", 0...6).should == "hHELLOlo"
+    "hello".bytesplice(1..2, "HELLO", 2..).should == "hLLOlo"
+    "hello".bytesplice(1..2, "HELLO", -2..).should == "hLOlo"
+    "hello".bytesplice(1..2, "HELLO", -2...).should == "hLOlo"
   end
 
   describe "with a Range-like str range" do
