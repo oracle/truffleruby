@@ -366,19 +366,22 @@ class Struct
 
   def values_at(*args)
     out = []
+    attrs = _attrs
+    len = attrs.length
 
     args.each do |elem|
-      if (range = Truffle::RangeOperations.range_values(elem))
-        start, length = Primitive.range_normalized_start_length(range, size)
+      if Primitive.is_a?(elem, Integer)
+        name = check_index_var!(elem)
+        out << Primitive.object_hidden_var_get(self, name)
+      elsif (range = Primitive.is_a?(elem, Range) ? elem : Truffle::RangeOperations.range_values(elem))
+        start, length = Primitive.range_normalized_start_length(range, len)
         finish = start + length - 1
 
         raise RangeError, "#{elem.inspect} out of range" if start < 0
         next if finish < start
 
-        attrs = _attrs
-        len = attrs.length
-        start.upto(finish) do |index|
-          out << (index < len ? Primitive.object_hidden_var_get(self, attrs[index]) : nil)
+        start.upto(finish) do |i|
+          out << (i < len ? Primitive.object_hidden_var_get(self, attrs[i]) : nil)
         end
       else
         index = Primitive.rb_num2int(elem)
