@@ -372,7 +372,7 @@ class Struct
         start, length = Primitive.range_normalized_start_length(range, size)
         finish = start + length - 1
 
-        raise RangeError, "#{elem} out of range" if start < 0
+        raise RangeError, "#{elem.inspect} out of range" if start < 0
         next if finish < start
 
         finish_in_bounds = [finish, _attrs.length - 1].min

@@ -51,6 +51,15 @@ describe "Struct#values_at" do
       range.should_receive(:exclude_end?).and_return(false)
       @movie.values_at(range).should == ['Chan-wook Park', 2002]
     end
+
+    it "uses #inspect of the object in the RangeError message when out of range" do
+      range = mock("range-like")
+      range.should_receive(:begin).and_return(-5)
+      range.should_receive(:end).and_return(2)
+      range.should_receive(:exclude_end?).and_return(false)
+      range.should_receive(:inspect).and_return("<range-like>")
+      -> { @movie.values_at(range) }.should.raise(RangeError, "<range-like> out of range")
+    end
   end
 
   it "supports multiple integer Ranges" do
