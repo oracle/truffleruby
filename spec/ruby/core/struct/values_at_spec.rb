@@ -26,6 +26,8 @@ describe "Struct#values_at" do
 
     it "fills with nil values for range elements larger than the structure" do
       @movie.values_at(0..3).should == ['Sympathy for Mr. Vengeance', 'Chan-wook Park', 2002, nil]
+      @movie.values_at(3..4).should == [nil, nil]
+      @movie.values_at(4..5).should == [nil, nil]
     end
 
     it "raises RangeError if any element of the range is negative and out of range" do

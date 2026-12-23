@@ -375,13 +375,11 @@ class Struct
         raise RangeError, "#{elem.inspect} out of range" if start < 0
         next if finish < start
 
-        finish_in_bounds = [finish, _attrs.length - 1].min
-        start.upto(finish_in_bounds) do |index|
-          name = check_index_var!(index)
-          out << Primitive.object_hidden_var_get(self, name)
+        attrs = _attrs
+        len = attrs.length
+        start.upto(finish) do |index|
+          out << (index < len ? Primitive.object_hidden_var_get(self, attrs[index]) : nil)
         end
-
-        (finish_in_bounds + 1).upto(finish) { out << nil }
       else
         index = Primitive.rb_num2int(elem)
         name = check_index_var!(index)
