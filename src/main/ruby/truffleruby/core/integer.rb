@@ -62,7 +62,9 @@ class Integer < Numeric
 
   def [](index, len = undefined)
     if Primitive.undefined?(len)
-      if (range = Truffle::RangeOperations.range_values(index))
+      if Primitive.is_a?(index, Integer)
+        index < 0 ? 0 : (self >> index) & 1
+      elsif (range = Primitive.is_a?(index, Range) ? index : Truffle::RangeOperations.range_values(index))
         Truffle::IntegerOperations.bits_reference_range(self, range)
       else
         index = Primitive.convert_with_to_int(index)
