@@ -106,7 +106,7 @@ describe 'Comparable#clamp' do
     two = ComparableSpecs::WithOnlyCompareDefined.new(2)
     c = ComparableSpecs::Weird.new(3)
 
-    -> { c.clamp(one...two) }.should.raise(ArgumentError)
+    -> { c.clamp(one...two) }.should.raise(ArgumentError, "cannot clamp with an exclusive range")
   end
 
   it 'raises an ArgumentError if the range begin is greater than the range end' do
@@ -203,7 +203,7 @@ describe 'Comparable#clamp' do
       one = ComparableSpecs::WithOnlyCompareDefined.new(1)
       c = ComparableSpecs::Weird.new(0)
 
-      -> { c.clamp(...one) }.should.raise(ArgumentError)
+      -> { c.clamp(...one) }.should.raise(ArgumentError, "cannot clamp with an exclusive range")
     end
   end
 
