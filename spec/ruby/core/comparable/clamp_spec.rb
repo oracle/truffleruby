@@ -9,7 +9,7 @@ describe 'Comparable#clamp' do
 
     -> { c.clamp(two, one) }.should.raise(ArgumentError, "min argument must be less than or equal to max argument")
     one.should_receive(:<=>).any_number_of_times.and_return(nil)
-    -> { c.clamp(one, two) }.should.raise(ArgumentError)
+    -> { c.clamp(one, two) }.should.raise(ArgumentError, "comparison of ComparableSpecs::WithOnlyCompareDefined with ComparableSpecs::WithOnlyCompareDefined failed")
   end
 
   it 'returns self if within the given parameters' do

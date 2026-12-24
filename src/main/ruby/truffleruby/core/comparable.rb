@@ -92,7 +92,13 @@ module Comparable
     return self >= min ? self : min if Primitive.nil?(max)
 
     comp = min <=> max
-    raise ArgumentError, 'min argument must be less than or equal to max argument' if Primitive.nil?(comp) or comp > 0
+    if Primitive.nil?(comp)
+      raise ArgumentError, Truffle::ExceptionOperations.comparison_error_message(min, max)
+    end
+    if Comparable.compare_int(comp) > 0
+      raise ArgumentError, 'min argument must be less than or equal to max argument'
+    end
+
     return min if self < min
     return max if self > max
     self
