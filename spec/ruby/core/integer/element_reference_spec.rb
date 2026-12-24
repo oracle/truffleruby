@@ -154,6 +154,10 @@ describe "Integer#[]" do
           }.should.raise(ArgumentError, /The beginless range for Integer#\[\] results in infinity/)
         end
       end
+
+      it "raises a TypeError when passed a Range and a second argument" do
+        -> { 0b1110[1..2, 3] }.should.raise(TypeError, "no implicit conversion of Range into Integer")
+      end
     end
 
     context "when Range-like object passed" do
