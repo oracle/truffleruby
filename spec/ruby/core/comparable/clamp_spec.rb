@@ -7,7 +7,7 @@ describe 'Comparable#clamp' do
     two = ComparableSpecs::WithOnlyCompareDefined.new(2)
     c = ComparableSpecs::Weird.new(3)
 
-    -> { c.clamp(two, one) }.should.raise(ArgumentError)
+    -> { c.clamp(two, one) }.should.raise(ArgumentError, "min argument must be less than or equal to max argument")
     one.should_receive(:<=>).any_number_of_times.and_return(nil)
     -> { c.clamp(one, two) }.should.raise(ArgumentError)
   end
@@ -107,6 +107,14 @@ describe 'Comparable#clamp' do
     c = ComparableSpecs::Weird.new(3)
 
     -> { c.clamp(one...two) }.should.raise(ArgumentError)
+  end
+
+  it 'raises an ArgumentError if the range begin is greater than the range end' do
+    one = ComparableSpecs::WithOnlyCompareDefined.new(1)
+    two = ComparableSpecs::WithOnlyCompareDefined.new(2)
+    c = ComparableSpecs::Weird.new(3)
+
+    -> { c.clamp(two..one) }.should.raise(ArgumentError, "min argument must be less than or equal to max argument")
   end
 
   context 'with nil as the max argument' do

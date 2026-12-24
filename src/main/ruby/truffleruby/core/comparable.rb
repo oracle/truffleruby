@@ -92,7 +92,7 @@ module Comparable
     return self >= min ? self : min if Primitive.nil?(max)
 
     comp = min <=> max
-    raise ArgumentError, 'min argument must be smaller than max argument' if Primitive.nil?(comp) or comp > 0
+    raise ArgumentError, 'min argument must be less than or equal to max argument' if Primitive.nil?(comp) or comp > 0
     return min if self < min
     return max if self > max
     self
