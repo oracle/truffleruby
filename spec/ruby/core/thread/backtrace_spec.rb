@@ -54,6 +54,13 @@ describe "Thread#backtrace" do
     -> { Thread.current.backtrace(0, -1) }.should.raise(ArgumentError, "negative size (-1)")
   end
 
+  it "raises a RangeError when start or length is too big" do
+    -> { Thread.current.backtrace(bignum_value) }.should.raise(RangeError, /\Abignum too big to convert into [`']long( long)?'\z/)
+    -> { Thread.current.backtrace(-bignum_value) }.should.raise(RangeError, /\Abignum too big to convert into [`']long( long)?'\z/)
+    -> { Thread.current.backtrace(0, bignum_value) }.should.raise(RangeError, /\Abignum too big to convert into [`']long( long)?'\z/)
+    -> { Thread.current.backtrace(0, -bignum_value) }.should.raise(RangeError, /\Abignum too big to convert into [`']long( long)?'\z/)
+  end
+
 
   it "can be called with `nil` length" do
     Thread.current.backtrace(0, nil).should == Thread.current.backtrace(0)
@@ -94,6 +101,8 @@ describe "Thread#backtrace" do
 
   it "returns nil if omitting more locations than available" do
     Thread.current.backtrace(100).should == nil
+    Thread.current.backtrace(2**31 - 1).should == nil
+    Thread.current.backtrace(fixnum_max).should == nil
     Thread.current.backtrace(100..-1).should == nil
     Thread.current.backtrace(-100..-1).should == nil
     Thread.current.backtrace(-100..).should == nil
@@ -107,6 +116,11 @@ describe "Thread#backtrace" do
   it "returns [] when length is 0 even if omitting more locations than available" do
     Thread.current.backtrace(0, 0).should == []
     Thread.current.backtrace(100, 0).should == []
+    Thread.current.backtrace(fixnum_max, 0).should == []
+  end
+
+  it "returns all available locations when length is larger than the stack depth" do
+    Thread.current.backtrace(0, fixnum_max).should == Thread.current.backtrace(0)
   end
 
   it "coerces the arguments to integers" do

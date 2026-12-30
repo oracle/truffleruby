@@ -402,18 +402,17 @@ public abstract class KernelNodes {
 
     @Primitive(
             name = "kernel_caller_locations",
-            lowerFixnum = { 0, 1 },
             argumentNames = { "omit_or_range", "length" })
     public abstract static class CallerLocationsNode extends PrimitiveArrayArgumentsNode {
 
         @Specialization
-        Object callerLocations(int omit, NotProvided length) {
+        Object callerLocations(long omit, NotProvided length) {
             assert omit >= 0;
             return innerCallerLocations(omit, GetBacktraceException.UNLIMITED);
         }
 
         @Specialization
-        Object callerLocations(int omit, int length,
+        Object callerLocations(long omit, long length,
                 @Cached @Exclusive InlinedConditionProfile zeroLengthProfile) {
             assert omit >= 0;
             assert length >= 0;
@@ -446,11 +445,16 @@ public abstract class KernelNodes {
             return backtrace.getBacktraceLocations(getContext(), getLanguage(), start, len, this);
         }
 
-        private Object innerCallerLocations(int omit, int length) {
+        @TruffleBoundary
+        private Object innerCallerLocations(long omit, long length) {
+            if (omit >= Integer.MAX_VALUE) {
+                return nil;
+            }
             // Always skip #caller_locations.
-            final int omitted = omit + 1;
+            final int omitted = (int) omit + 1;
+            final int intLength = length > Integer.MAX_VALUE ? GetBacktraceException.UNLIMITED : (int) length;
             final Backtrace backtrace = getContext().getCallStack().getBacktrace(this, omitted);
-            return backtrace.getBacktraceLocations(getContext(), getLanguage(), length, this);
+            return backtrace.getBacktraceLocations(getContext(), getLanguage(), intLength, this);
         }
     }
 

@@ -30,6 +30,13 @@ describe 'Kernel#caller_locations' do
     -> { caller_locations(0, -1) }.should.raise(ArgumentError, "negative size (-1)")
   end
 
+  it "raises a RangeError when start or length is too big" do
+    -> { caller_locations(bignum_value) }.should.raise(RangeError, /\Abignum too big to convert into [`']long( long)?'\z/)
+    -> { caller_locations(-bignum_value) }.should.raise(RangeError, /\Abignum too big to convert into [`']long( long)?'\z/)
+    -> { caller_locations(0, bignum_value) }.should.raise(RangeError, /\Abignum too big to convert into [`']long( long)?'\z/)
+    -> { caller_locations(0, -bignum_value) }.should.raise(RangeError, /\Abignum too big to convert into [`']long( long)?'\z/)
+  end
+
   it "can be called with `nil` length" do
     caller_locations(0, nil).map(&:to_s).should == caller_locations(0).map(&:to_s)
   end
@@ -87,6 +94,8 @@ describe 'Kernel#caller_locations' do
 
   it "must return nil if omitting more locations than available" do
     caller_locations(100).should == nil
+    caller_locations(2**31 - 1).should == nil
+    caller_locations(fixnum_max).should == nil
     caller_locations(100..-1).should == nil
     caller_locations(-100..-1).should == nil
     caller_locations(-100..).should == nil
@@ -100,6 +109,11 @@ describe 'Kernel#caller_locations' do
   it "returns [] when length is 0 even if omitting more locations than available" do
     caller_locations(0, 0).should == []
     caller_locations(100, 0).should == []
+    caller_locations(fixnum_max, 0).should == []
+  end
+
+  it "returns all available locations when length is larger than the stack depth" do
+    caller_locations(0, fixnum_max).map(&:to_s).should == caller_locations(0).map(&:to_s)
   end
 
   it 'returns the locations as Thread::Backtrace::Location instances' do

@@ -146,21 +146,21 @@ public abstract class ThreadNodes {
 
     @Primitive(
             name = "thread_backtrace",
-            lowerFixnum = { 1, 2 },
             argumentNames = { "thread", "omit_or_range", "length" })
     public abstract static class BacktraceNode extends PrimitiveArrayArgumentsNode {
 
         @TruffleBoundary
         @Specialization
-        Object backtrace(RubyThread rubyThread, int omit, NotProvided length) {
+        Object backtrace(RubyThread rubyThread, long omit, NotProvided length) {
             assert omit >= 0;
 
+            final int intOmit = (int) Math.min(omit, Integer.MAX_VALUE);
             final Backtrace backtrace = getThreadBacktrace(
                     getContext(),
                     this,
                     "Thread#backtrace",
                     rubyThread,
-                    omit,
+                    intOmit,
                     GetBacktraceException.UNLIMITED);
 
             // If the thread is dead or aborting the SafepointAction will not run.
@@ -174,17 +174,19 @@ public abstract class ThreadNodes {
 
         @TruffleBoundary
         @Specialization
-        Object backtrace(RubyThread rubyThread, int omit, int length) {
+        Object backtrace(RubyThread rubyThread, long omit, long length) {
             assert omit >= 0;
             assert length >= 0;
 
+            final int intOmit = (int) Math.min(omit, Integer.MAX_VALUE);
+            final int stackLimit = length > Integer.MAX_VALUE ? GetBacktraceException.UNLIMITED : (int) length;
             final Backtrace backtrace = getThreadBacktrace(
                     getContext(),
                     this,
                     "Thread#backtrace",
                     rubyThread,
-                    omit,
-                    length);
+                    intOmit,
+                    stackLimit);
 
             // If the thread is dead or aborting the SafepointAction will not run.
             if (backtrace == null) {
@@ -201,7 +203,7 @@ public abstract class ThreadNodes {
             return getContext().getUserBacktraceFormatter().formatBacktraceAsRubyStringArray(
                     null,
                     backtrace,
-                    length);
+                    (int) Math.min(length, Integer.MAX_VALUE));
         }
 
         @Specialization(guards = "isRubyRange(range)")
@@ -281,21 +283,21 @@ public abstract class ThreadNodes {
 
     @Primitive(
             name = "thread_backtrace_locations",
-            lowerFixnum = { 1, 2 },
             argumentNames = { "thread", "omit_or_range", "length" })
     public abstract static class BacktraceLocationsNode extends PrimitiveArrayArgumentsNode {
 
         @TruffleBoundary
         @Specialization
-        Object backtraceLocations(RubyThread rubyThread, int omit, NotProvided length) {
+        Object backtraceLocations(RubyThread rubyThread, long omit, NotProvided length) {
             assert omit >= 0;
 
+            final int intOmit = (int) Math.min(omit, Integer.MAX_VALUE);
             final Backtrace backtrace = getThreadBacktrace(
                     getContext(),
                     this,
                     "Thread#backtrace_locations",
                     rubyThread,
-                    omit,
+                    intOmit,
                     GetBacktraceException.UNLIMITED);
             if (backtrace == null) {
                 return nil;
@@ -305,24 +307,26 @@ public abstract class ThreadNodes {
 
         @TruffleBoundary
         @Specialization
-        Object backtraceLocations(RubyThread rubyThread, int omit, int length) {
+        Object backtraceLocations(RubyThread rubyThread, long omit, long length) {
             assert omit >= 0;
             assert length >= 0;
 
+            final int intOmit = (int) Math.min(omit, Integer.MAX_VALUE);
+            final int intLength = length > Integer.MAX_VALUE ? GetBacktraceException.UNLIMITED : (int) length;
             final Backtrace backtrace = getThreadBacktrace(
                     getContext(),
                     this,
                     "Thread#backtrace_locations",
                     rubyThread,
-                    omit,
-                    length);
+                    intOmit,
+                    intLength);
             if (backtrace == null) {
                 return nil;
             }
             if (length == 0) {
                 return createEmptyArray();
             }
-            return backtrace.getBacktraceLocations(getContext(), getLanguage(), length, this);
+            return backtrace.getBacktraceLocations(getContext(), getLanguage(), intLength, this);
         }
 
         @Specialization(guards = "isRubyRange(range)")

@@ -223,9 +223,9 @@ module Truffle
         return [range, undefined]
       end
 
-      omit = Primitive.convert_with_to_int(omit)
+      omit = Primitive.rb_num2long(omit)
       length = undefined if Primitive.nil?(length)
-      length = Primitive.convert_with_to_int(length) unless Primitive.undefined?(length)
+      length = Primitive.rb_num2long(length) unless Primitive.undefined?(length)
 
       if omit < 0
         raise ArgumentError, "negative level (#{omit})"

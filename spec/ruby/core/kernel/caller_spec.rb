@@ -51,6 +51,13 @@ describe 'Kernel#caller' do
     -> { caller(0, -1) }.should.raise(ArgumentError, "negative size (-1)")
   end
 
+  it "raises a RangeError when start or length is too big" do
+    -> { caller(bignum_value) }.should.raise(RangeError, /\Abignum too big to convert into [`']long( long)?'\z/)
+    -> { caller(-bignum_value) }.should.raise(RangeError, /\Abignum too big to convert into [`']long( long)?'\z/)
+    -> { caller(0, bignum_value) }.should.raise(RangeError, /\Abignum too big to convert into [`']long( long)?'\z/)
+    -> { caller(0, -bignum_value) }.should.raise(RangeError, /\Abignum too big to convert into [`']long( long)?'\z/)
+  end
+
   it "can be called with `nil` length" do
     caller(0, nil).should == caller(0)
   end
@@ -108,6 +115,8 @@ describe 'Kernel#caller' do
 
   it "must return nil if omitting more locations than available" do
     caller(100).should == nil
+    caller(2**31 - 1).should == nil
+    caller(fixnum_max).should == nil
     caller(100..-1).should == nil
     caller(-100..-1).should == nil
     caller(-100..).should == nil
@@ -121,6 +130,11 @@ describe 'Kernel#caller' do
   it "returns [] when length is 0 even if omitting more locations than available" do
     caller(0, 0).should == []
     caller(100, 0).should == []
+    caller(fixnum_max, 0).should == []
+  end
+
+  it "returns all available locations when length is larger than the stack depth" do
+    caller(0, fixnum_max).should == caller(0)
   end
 
   it "must return the same locations when called with 1..-1 and when called with no arguments" do

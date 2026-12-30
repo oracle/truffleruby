@@ -40,6 +40,13 @@ describe "Thread#backtrace_locations" do
     -> { Thread.current.backtrace_locations(0, -1) }.should.raise(ArgumentError, "negative size (-1)")
   end
 
+  it "raises a RangeError when start or length is too big" do
+    -> { Thread.current.backtrace_locations(bignum_value) }.should.raise(RangeError, /\Abignum too big to convert into [`']long( long)?'\z/)
+    -> { Thread.current.backtrace_locations(-bignum_value) }.should.raise(RangeError, /\Abignum too big to convert into [`']long( long)?'\z/)
+    -> { Thread.current.backtrace_locations(0, bignum_value) }.should.raise(RangeError, /\Abignum too big to convert into [`']long( long)?'\z/)
+    -> { Thread.current.backtrace_locations(0, -bignum_value) }.should.raise(RangeError, /\Abignum too big to convert into [`']long( long)?'\z/)
+  end
+
   it "can be called with `nil` length" do
     Thread.current.backtrace_locations(0, nil).map(&:to_s).should == Thread.current.backtrace_locations(0).map(&:to_s)
   end
@@ -91,6 +98,8 @@ describe "Thread#backtrace_locations" do
 
   it "returns nil if omitting more locations than available" do
     Thread.current.backtrace_locations(100).should == nil
+    Thread.current.backtrace_locations(2**31 - 1).should == nil
+    Thread.current.backtrace_locations(fixnum_max).should == nil
     Thread.current.backtrace_locations(100..-1).should == nil
     Thread.current.backtrace_locations(-100..-1).should == nil
     Thread.current.backtrace_locations(-100..).should == nil
@@ -104,6 +113,11 @@ describe "Thread#backtrace_locations" do
   it "returns [] when length is 0 even if omitting more locations than available" do
     Thread.current.backtrace_locations(0, 0).should == []
     Thread.current.backtrace_locations(100, 0).should == []
+    Thread.current.backtrace_locations(fixnum_max, 0).should == []
+  end
+
+  it "returns all available locations when length is larger than the stack depth" do
+    Thread.current.backtrace_locations(0, fixnum_max).map(&:to_s).should == Thread.current.backtrace_locations(0).map(&:to_s)
   end
 
   it "without argument is the same as showing all locations with 0..-1" do
