@@ -160,10 +160,28 @@ module FFI
           Truffle::Type.check_null_safe(value)
           Truffle::CExt.string_to_ffi_pointer_copy(value)
         end
-      elsif Primitive.is_a?(type, FFI::FunctionType) and Primitive.is_a?(value, Proc)
-        callback(value, type)
+      elsif Primitive.is_a?(type, FFI::FunctionType) and (Primitive.is_a?(value, Proc) || Primitive.is_a?(value, Method))
+        function_for_proc(value, type)
       else
         value
+      end
+    end
+
+    private def function_for_proc(proc, type)
+      if proc.instance_variable_defined?(:@__ffi_callback__)
+        func = proc.instance_variable_get(:@__ffi_callback__)
+        return func if func.send(:type) == type
+
+        table = proc.instance_variable_get(:@__ffi_callback_table__)
+        unless table
+          table = {}
+          proc.instance_variable_set(:@__ffi_callback_table__, table)
+        end
+        table[type] ||= FFI::Function.new(type, nil, proc)
+      else
+        func = FFI::Function.new(type, nil, proc)
+        proc.instance_variable_set(:@__ffi_callback__, func)
+        func
       end
     end
 
