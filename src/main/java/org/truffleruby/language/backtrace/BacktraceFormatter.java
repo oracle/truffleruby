@@ -200,7 +200,13 @@ public final class BacktraceFormatter {
 
     @TruffleBoundary
     public RubyArray formatBacktraceAsRubyStringArray(RubyException exception, Backtrace backtrace, int length) {
-        final String[] lines = formatBacktraceAsStringArray(exception, backtrace, length);
+        return formatBacktraceAsRubyStringArray(exception, backtrace, 0, length);
+    }
+
+    @TruffleBoundary
+    public RubyArray formatBacktraceAsRubyStringArray(RubyException exception, Backtrace backtrace, int start,
+            int length) {
+        final String[] lines = formatBacktraceAsStringArray(exception, backtrace, start, length);
 
         final Object[] array = new Object[lines.length];
 
@@ -213,26 +219,35 @@ public final class BacktraceFormatter {
 
     @TruffleBoundary
     private String[] formatBacktraceAsStringArray(RubyException exception, Backtrace backtrace, int length) {
+        return formatBacktraceAsStringArray(exception, backtrace, 0, length);
+    }
+
+    @TruffleBoundary
+    private String[] formatBacktraceAsStringArray(RubyException exception, Backtrace backtrace, int start, int length) {
+        assert start >= 0;
+        assert length >= 0;
+
         if (backtrace == null) {
             backtrace = context.getCallStack().getBacktrace(null);
         }
 
         final TruffleStackTraceElement[] stackTrace = backtrace.getStackTrace();
-        length = Math.min(length, stackTrace.length);
-        final ArrayList<String> lines = new ArrayList<>(length);
+        final int end = start + Math.min(length, stackTrace.length - start);
+        final int count = end - start;
+        final ArrayList<String> lines = new ArrayList<>(count);
 
-        if (length == 0 && !flags.contains(FormattingFlags.OMIT_EXCEPTION) && exception != null) {
+        if (count == 0 && !flags.contains(FormattingFlags.OMIT_EXCEPTION) && exception != null) {
             lines.add(formatException(exception));
             return lines.toArray(StringUtils.EMPTY_STRING_ARRAY);
         }
 
-        for (int n = 0; n < length; n++) {
+        for (int n = start; n < end; n++) {
             lines.add(formatLine(stackTrace, n, exception));
         }
 
         if (backtrace.getJavaThrowable() != null && flags.contains(FormattingFlags.INTERLEAVE_JAVA)) {
             final List<String> interleaved = BacktraceInterleaver
-                    .interleave(lines, backtrace.getJavaThrowable().getStackTrace(), backtrace.getOmitted());
+                    .interleave(lines, backtrace.getJavaThrowable().getStackTrace(), backtrace.getOmitted() + start);
             return interleaved.toArray(StringUtils.EMPTY_STRING_ARRAY);
         }
 

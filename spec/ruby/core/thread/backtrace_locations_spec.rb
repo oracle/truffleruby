@@ -53,6 +53,18 @@ describe "Thread#backtrace_locations" do
   it "can be called with a range whose end is negative" do
     Thread.current.backtrace_locations(2..-1).map(&:to_s).should == Thread.current.backtrace_locations[2..-1].map(&:to_s)
     Thread.current.backtrace_locations(2..-2).map(&:to_s).should == Thread.current.backtrace_locations[2..-2].map(&:to_s)
+    Thread.current.backtrace_locations(2...-1).map(&:to_s).should == Thread.current.backtrace_locations[2...-1].map(&:to_s)
+    Thread.current.backtrace_locations(2...-2).map(&:to_s).should == Thread.current.backtrace_locations[2...-2].map(&:to_s)
+  end
+
+  it "returns [] when a negative range end is out of bounds" do
+    Thread.current.backtrace_locations(0..-100).should == []
+    Thread.current.backtrace_locations(2..-100).should == []
+  end
+
+  it "can be called with a range whose begin is negative" do
+    Thread.current.backtrace_locations(-2..-1).map(&:to_s).should == Thread.current.backtrace_locations[-2..-1].map(&:to_s)
+    Thread.current.backtrace_locations(-2..).map(&:to_s).should == Thread.current.backtrace_locations[-2..].map(&:to_s)
   end
 
   it "can be called with an endless range" do
@@ -80,6 +92,8 @@ describe "Thread#backtrace_locations" do
   it "returns nil if omitting more locations than available" do
     Thread.current.backtrace_locations(100).should == nil
     Thread.current.backtrace_locations(100..-1).should == nil
+    Thread.current.backtrace_locations(-100..-1).should == nil
+    Thread.current.backtrace_locations(-100..).should == nil
   end
 
   it "returns [] if omitting exactly the number of locations available" do

@@ -216,35 +216,25 @@ module Truffle
       line
     end
 
-    # Will throw an exception if the arguments are invalid, and potentially convert a range to [omit, length] format.
+    # Will throw an exception if the arguments are invalid, and potentially convert a range-like object to a Range.
     def self.normalize_backtrace_args(omit, length)
       if Primitive.undefined?(length) && !Primitive.is_a?(omit, Integer) &&
           (range = Primitive.is_a?(omit, Range) ? omit : Truffle::RangeOperations.range_values(omit))
-        if Primitive.nil? range.begin
-          omit = 0
-        else
-          omit = Primitive.convert_with_to_int(range.begin)
-        end
-        unless Primitive.nil? range.end
-          end_index = Primitive.convert_with_to_int(range.end)
-          if end_index < 0
-            length = end_index
-          else
-            end_index += (range.exclude_end? ? 0 : 1)
-            length = omit > end_index ? 0 : end_index - omit
-          end
-        end
-      else
-        omit = Primitive.convert_with_to_int(omit)
-        length = undefined if Primitive.nil?(length)
-        length = Primitive.convert_with_to_int(length) unless Primitive.undefined?(length)
-        if Primitive.is_a?(omit, Integer) && omit < 0
-          raise ArgumentError, "negative level (#{omit})"
-        end
-        if Primitive.is_a?(length, Integer) && length < 0
-          raise ArgumentError, "negative size (#{length})"
-        end
+        return [range, undefined]
       end
+
+      omit = Primitive.convert_with_to_int(omit)
+      length = undefined if Primitive.nil?(length)
+      length = Primitive.convert_with_to_int(length) unless Primitive.undefined?(length)
+
+      if omit < 0
+        raise ArgumentError, "negative level (#{omit})"
+      end
+
+      if !Primitive.undefined?(length) && length < 0
+        raise ArgumentError, "negative size (#{length})"
+      end
+
       [omit, length]
     end
   end

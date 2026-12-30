@@ -82,6 +82,7 @@ import org.truffleruby.core.numeric.BigIntegerOps;
 import org.truffleruby.core.numeric.RubyBignum;
 import org.truffleruby.core.proc.ProcOperations;
 import org.truffleruby.core.proc.RubyProc;
+import org.truffleruby.core.range.RangeNodes;
 import org.truffleruby.core.string.RubyString;
 import org.truffleruby.core.support.RubyPRNGRandomizer;
 import org.truffleruby.core.symbol.CoreSymbols;
@@ -143,31 +144,24 @@ public abstract class ThreadNodes {
 
     }
 
-    @Primitive(name = "thread_backtrace", lowerFixnum = { 1, 2 })
+    @Primitive(
+            name = "thread_backtrace",
+            lowerFixnum = { 1, 2 },
+            argumentNames = { "thread", "omit_or_range", "length" })
     public abstract static class BacktraceNode extends PrimitiveArrayArgumentsNode {
-
-        @Specialization
-        Object backtrace(RubyThread rubyThread, int omit, NotProvided length) {
-            return backtrace(rubyThread, omit, Integer.MAX_VALUE);
-        }
 
         @TruffleBoundary
         @Specialization
-        Object backtrace(RubyThread rubyThread, int omit, int length) {
-            final Memo<Backtrace> backtraceMemo = new Memo<>(null);
+        Object backtrace(RubyThread rubyThread, int omit, NotProvided length) {
+            assert omit >= 0;
 
-            getContext().getSafepointManager().pauseRubyThreadAndExecute(
+            final Backtrace backtrace = getThreadBacktrace(
+                    getContext(),
                     this,
-                    new SafepointAction("Thread#backtrace", rubyThread, false, true) {
-                        @Override
-                        public void run(RubyThread rubyThread, Node currentNode) {
-                            final Backtrace backtrace = getContext().getCallStack().getBacktrace(currentNode, omit);
-                            backtrace.getStackTrace(); // must be done on the thread
-                            backtraceMemo.set(backtrace);
-                        }
-                    });
-
-            final Backtrace backtrace = backtraceMemo.get();
+                    "Thread#backtrace",
+                    rubyThread,
+                    omit,
+                    GetBacktraceException.UNLIMITED);
 
             // If the thread is dead or aborting the SafepointAction will not run.
             // Must return nil if omitting more entries than available.
@@ -175,14 +169,70 @@ public abstract class ThreadNodes {
                 return nil;
             }
 
-            if (length < 0) {
-                length = backtrace.getStackTrace().length + 1 + length;
+            return getContext().getUserBacktraceFormatter().formatBacktraceAsRubyStringArray(null, backtrace);
+        }
+
+        @TruffleBoundary
+        @Specialization
+        Object backtrace(RubyThread rubyThread, int omit, int length) {
+            assert omit >= 0;
+            assert length >= 0;
+
+            final Backtrace backtrace = getThreadBacktrace(
+                    getContext(),
+                    this,
+                    "Thread#backtrace",
+                    rubyThread,
+                    omit,
+                    length);
+
+            // If the thread is dead or aborting the SafepointAction will not run.
+            // Must return nil if omitting more entries than available.
+            if (backtrace == null || omit > backtrace.getTotalUnderlyingElements()) {
+                return nil;
             }
 
             return getContext().getUserBacktraceFormatter().formatBacktraceAsRubyStringArray(
                     null,
                     backtrace,
                     length);
+        }
+
+        @Specialization(guards = "isRubyRange(range)")
+        Object backtraceRange(RubyThread rubyThread, Object range, NotProvided length,
+                @Cached RangeNodes.NormalizedStartLengthNode startLengthNode,
+                @Cached InlinedConditionProfile deadThreadProfile,
+                @Cached InlinedConditionProfile outOfBoundsProfile,
+                @Cached InlinedConditionProfile emptyProfile) {
+            final Backtrace backtrace = getThreadBacktrace(
+                    getContext(),
+                    this,
+                    "Thread#backtrace",
+                    rubyThread,
+                    0,
+                    GetBacktraceException.UNLIMITED);
+            if (deadThreadProfile.profile(this, backtrace == null)) {
+                return nil;
+            }
+
+            final int size = backtrace.getStackTrace().length;
+            final int[] startLength = startLengthNode.execute(range, size);
+
+            final int start = startLength[0];
+            if (outOfBoundsProfile.profile(this, start < 0 || start > size)) {
+                return nil;
+            }
+
+            final int len = startLength[1];
+            if (emptyProfile.profile(this, len <= 0)) {
+                return createEmptyArray();
+            }
+
+            return getContext().getUserBacktraceFormatter().formatBacktraceAsRubyStringArray(
+                    null,
+                    backtrace,
+                    start,
+                    len);
         }
     }
 
@@ -223,39 +273,80 @@ public abstract class ThreadNodes {
         }
     }
 
-    @Primitive(name = "thread_backtrace_locations", lowerFixnum = { 1, 2 })
+    @Primitive(
+            name = "thread_backtrace_locations",
+            lowerFixnum = { 1, 2 },
+            argumentNames = { "thread", "omit_or_range", "length" })
     public abstract static class BacktraceLocationsNode extends PrimitiveArrayArgumentsNode {
 
+        @TruffleBoundary
         @Specialization
-        Object backtraceLocations(RubyThread rubyThread, int first, NotProvided second) {
-            return backtraceLocationsInternal(rubyThread, first, GetBacktraceException.UNLIMITED);
-        }
+        Object backtraceLocations(RubyThread rubyThread, int omit, NotProvided length) {
+            assert omit >= 0;
 
-        @Specialization
-        Object backtraceLocations(RubyThread rubyThread, int first, int second) {
-            return backtraceLocationsInternal(rubyThread, first, second);
+            final Backtrace backtrace = getThreadBacktrace(
+                    getContext(),
+                    this,
+                    "Thread#backtrace_locations",
+                    rubyThread,
+                    omit,
+                    GetBacktraceException.UNLIMITED);
+            if (backtrace == null) {
+                return nil;
+            }
+            return backtrace.getBacktraceLocations(getContext(), getLanguage(), GetBacktraceException.UNLIMITED, this);
         }
 
         @TruffleBoundary
-        private Object backtraceLocationsInternal(RubyThread rubyThread, int omit, int length) {
-            final Memo<Object> backtraceLocationsMemo = new Memo<>(null);
+        @Specialization
+        Object backtraceLocations(RubyThread rubyThread, int omit, int length) {
+            assert omit >= 0;
+            assert length >= 0;
 
-            getContext().getSafepointManager().pauseRubyThreadAndExecute(
+            final Backtrace backtrace = getThreadBacktrace(
+                    getContext(),
                     this,
-                    new SafepointAction("Thread#backtrace_locations", rubyThread, false, true) {
-                        @Override
-                        public void run(RubyThread rubyThread, Node currentNode) {
-                            final Backtrace backtrace = getContext().getCallStack().getBacktrace(currentNode, omit);
-                            Object locations = backtrace
-                                    .getBacktraceLocations(getContext(), getLanguage(), length, currentNode);
-                            backtraceLocationsMemo.set(locations);
-                        }
-                    });
+                    "Thread#backtrace_locations",
+                    rubyThread,
+                    omit,
+                    length);
+            if (backtrace == null) {
+                return nil;
+            }
+            return backtrace.getBacktraceLocations(getContext(), getLanguage(), length, this);
+        }
 
-            // If the thread is dead or aborting the SafepointAction will not run.
-            return backtraceLocationsMemo.get() == null
-                    ? nil
-                    : backtraceLocationsMemo.get();
+        @Specialization(guards = "isRubyRange(range)")
+        Object backtraceLocationsRange(RubyThread rubyThread, Object range, NotProvided length,
+                @Cached RangeNodes.NormalizedStartLengthNode startLengthNode,
+                @Cached InlinedConditionProfile deadThreadProfile,
+                @Cached InlinedConditionProfile outOfBoundsProfile,
+                @Cached InlinedConditionProfile emptyProfile) {
+            final Backtrace backtrace = getThreadBacktrace(
+                    getContext(),
+                    this,
+                    "Thread#backtrace_locations",
+                    rubyThread,
+                    0,
+                    GetBacktraceException.UNLIMITED);
+            if (deadThreadProfile.profile(this, backtrace == null)) {
+                return nil;
+            }
+
+            final int size = backtrace.getStackTrace().length;
+            final int[] startLength = startLengthNode.execute(range, size);
+
+            final int start = startLength[0];
+            if (outOfBoundsProfile.profile(this, start < 0 || start > size)) {
+                return nil;
+            }
+
+            final int len = startLength[1];
+            if (emptyProfile.profile(this, len <= 0)) {
+                return createEmptyArray();
+            }
+
+            return backtrace.getBacktraceLocations(getContext(), getLanguage(), start, len, this);
         }
     }
 
@@ -1060,6 +1151,25 @@ public abstract class ThreadNodes {
         }
 
         return symbol;
+    }
+
+    @TruffleBoundary
+    private static Backtrace getThreadBacktrace(RubyContext context, Node node, String reason, RubyThread rubyThread,
+            int omit, int length) {
+        final Memo<Backtrace> backtraceMemo = new Memo<>(null);
+
+        context.getSafepointManager().pauseRubyThreadAndExecute(
+                node,
+                new SafepointAction(reason, rubyThread, false, true) {
+                    @Override
+                    public void run(RubyThread rubyThread, Node currentNode) {
+                        final Backtrace backtrace = context.getCallStack().getBacktrace(currentNode, omit);
+                        backtrace.getStackTrace(length, currentNode); // must be done on the thread
+                        backtraceMemo.set(backtrace);
+                    }
+                });
+
+        return backtraceMemo.get();
     }
 
 }

@@ -56,8 +56,23 @@ describe 'Kernel#caller_locations' do
     locations1 = caller_locations(0)
     locations2 = caller_locations(2..-1)
     locations3 = caller_locations(2..-2)
+    locations4 = caller_locations(2...-1)
+    locations5 = caller_locations(2...-2)
     locations1[2..-1].map(&:to_s).should == locations2.map(&:to_s)
     locations1[2..-2].map(&:to_s).should == locations3.map(&:to_s)
+    locations1[2...-1].map(&:to_s).should == locations4.map(&:to_s)
+    locations1[2...-2].map(&:to_s).should == locations5.map(&:to_s)
+  end
+
+  it "returns [] when a negative range end is out of bounds" do
+    caller_locations(0..-100).should == []
+    caller_locations(2..-100).should == []
+  end
+
+  it "can be called with a range whose begin is negative" do
+    locations = caller_locations(0)
+    caller_locations(-2..-1).map(&:to_s).should == locations[-2..-1].map(&:to_s)
+    caller_locations(-2..).map(&:to_s).should == locations[-2..].map(&:to_s)
   end
 
   context "with a Range-like object" do
@@ -73,6 +88,8 @@ describe 'Kernel#caller_locations' do
   it "must return nil if omitting more locations than available" do
     caller_locations(100).should == nil
     caller_locations(100..-1).should == nil
+    caller_locations(-100..-1).should == nil
+    caller_locations(-100..).should == nil
   end
 
   it "must return [] if omitting exactly the number of locations available" do

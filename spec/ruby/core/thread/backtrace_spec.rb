@@ -68,6 +68,18 @@ describe "Thread#backtrace" do
   it "can be called with a range whose end is negative" do
     Thread.current.backtrace(2..-1).should == Thread.current.backtrace[2..-1]
     Thread.current.backtrace(2..-2).should == Thread.current.backtrace[2..-2]
+    Thread.current.backtrace(2...-1).should == Thread.current.backtrace[2...-1]
+    Thread.current.backtrace(2...-2).should == Thread.current.backtrace[2...-2]
+  end
+
+  it "returns [] when a negative range end is out of bounds" do
+    Thread.current.backtrace(0..-100).should == []
+    Thread.current.backtrace(2..-100).should == []
+  end
+
+  it "can be called with a range whose begin is negative" do
+    Thread.current.backtrace(-2..-1).should == Thread.current.backtrace[-2..-1]
+    Thread.current.backtrace(-2..).should == Thread.current.backtrace[-2..]
   end
 
   context "with a Range-like object" do
@@ -83,6 +95,8 @@ describe "Thread#backtrace" do
   it "returns nil if omitting more locations than available" do
     Thread.current.backtrace(100).should == nil
     Thread.current.backtrace(100..-1).should == nil
+    Thread.current.backtrace(-100..-1).should == nil
+    Thread.current.backtrace(-100..).should == nil
   end
 
   it "returns [] if omitting exactly the number of locations available" do

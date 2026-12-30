@@ -77,8 +77,23 @@ describe 'Kernel#caller' do
     locations1 = caller(0)
     locations2 = caller(2..-1)
     locations3 = caller(2..-2)
+    locations4 = caller(2...-1)
+    locations5 = caller(2...-2)
     locations1[2..-1].should == locations2
     locations1[2..-2].should == locations3
+    locations1[2...-1].should == locations4
+    locations1[2...-2].should == locations5
+  end
+
+  it "returns [] when a negative range end is out of bounds" do
+    caller(0..-100).should == []
+    caller(2..-100).should == []
+  end
+
+  it "can be called with a range whose begin is negative" do
+    locations = caller(0)
+    caller(-2..-1).should == locations[-2..-1]
+    caller(-2..).should == locations[-2..]
   end
 
   context "with a Range-like object" do
@@ -94,6 +109,8 @@ describe 'Kernel#caller' do
   it "must return nil if omitting more locations than available" do
     caller(100).should == nil
     caller(100..-1).should == nil
+    caller(-100..-1).should == nil
+    caller(-100..).should == nil
   end
 
   it "must return [] if omitting exactly the number of locations available" do

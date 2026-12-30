@@ -400,17 +400,46 @@ public abstract class KernelNodes {
 
     }
 
-    @Primitive(name = "kernel_caller_locations", lowerFixnum = { 0, 1 })
+    @Primitive(
+            name = "kernel_caller_locations",
+            lowerFixnum = { 0, 1 },
+            argumentNames = { "omit_or_range", "length" })
     public abstract static class CallerLocationsNode extends PrimitiveArrayArgumentsNode {
 
         @Specialization
         Object callerLocations(int omit, NotProvided length) {
+            assert omit >= 0;
             return innerCallerLocations(omit, GetBacktraceException.UNLIMITED);
         }
 
         @Specialization
         Object callerLocations(int omit, int length) {
+            assert omit >= 0;
+            assert length >= 0;
             return innerCallerLocations(omit, length);
+        }
+
+        @Specialization(guards = "isRubyRange(range)")
+        Object callerLocationsRange(Object range, NotProvided length,
+                @Cached RangeNodes.NormalizedStartLengthNode startLengthNode,
+                @Cached InlinedConditionProfile outOfBoundsProfile,
+                @Cached InlinedConditionProfile emptyProfile) {
+            // Always skip #caller_locations / #caller.
+            final Backtrace backtrace = getContext().getCallStack().getBacktrace(this, 1);
+            final int size = backtrace.getStackTrace().length;
+            final int[] startLength = startLengthNode.execute(range, size);
+
+            final int start = startLength[0];
+            if (outOfBoundsProfile.profile(this, start < 0 || start > size)) {
+                return nil;
+            }
+
+            final int len = startLength[1];
+            if (emptyProfile.profile(this, len <= 0)) {
+                return createEmptyArray();
+            }
+
+            return backtrace.getBacktraceLocations(getContext(), getLanguage(), start, len, this);
         }
 
         private Object innerCallerLocations(int omit, int length) {

@@ -256,34 +256,57 @@ public final class Backtrace {
         return getStackTrace(this.raiseException);
     }
 
+    @TruffleBoundary
+    public TruffleStackTraceElement[] getStackTrace(int length, Node node) {
+        return getStackTrace(0, length, node);
+    }
+
+    private TruffleStackTraceElement[] getStackTrace(int start, int length, Node node) {
+        assert start >= 0;
+        assert length >= 0 || length == GetBacktraceException.UNLIMITED;
+
+        if (this.stackTrace != null || this.raiseException != null) {
+            // When dealing with an already computed stack trace or the backtrace of a Ruby exception,
+            // we don't set a limit on the retrieved activations.
+            return getStackTrace();
+        }
+
+        final int stackTraceElementsLimit;
+        if (length == GetBacktraceException.UNLIMITED) {
+            stackTraceElementsLimit = GetBacktraceException.UNLIMITED;
+        } else {
+            final long limit = (long) omitted + start + length;
+            stackTraceElementsLimit = limit > Integer.MAX_VALUE
+                    ? GetBacktraceException.UNLIMITED
+                    : (int) limit;
+        }
+
+        var e = new GetBacktraceException(node, stackTraceElementsLimit);
+        return getStackTrace(e);
+    }
+
     /** Returns a ruby array of {@code Thread::Backtrace::Locations} with maximum length {@code length}, and omitting
      * locations as requested ({@link #getOmitted()}). If more locations are omitted than are available, return a Ruby
      * {@code nil}.
      *
      * <p>
-     * The length can be negative, in which case it is treated as a range ending. Use -1 to get the maximum length.
-     *
-     * <p>
      * This causes the activations to be computed if not yet the case.
-     * 
-     * @param length the maximum number of locations to return (if positive), or -1 minus the number of items to exclude
-     *            at the end. You can use {@link GetBacktraceException#UNLIMITED} to signal that you want all locations.
-     * @param node the node at which we're requiring the backtrace. Can be null if the backtrace is associated with a */
+     *
+     * @param length the maximum number of locations to return (if non-negative), or
+     *            {@link GetBacktraceException#UNLIMITED} to signal that you want all locations.
+     * @param node the node at which we're requiring the backtrace. Can be null if the backtrace is associated with a
+     *            ruby exception or stackTrace is already computed. */
     @TruffleBoundary
     public Object getBacktraceLocations(RubyContext context, RubyLanguage language, int length, Node node) {
-        final int stackTraceLength;
-        if (this.raiseException != null) {
-            // When dealing with the backtrace of a Ruby exception, we use the wrapping
-            // exception and we don't set a limit on the retrieved activations.
-            stackTraceLength = getStackTrace().length;
-        } else {
-            // We can't set an effective limit when dealing with negative range endings.
-            final int stackTraceElementsLimit = length < 0
-                    ? GetBacktraceException.UNLIMITED
-                    : omitted + length;
-            final Throwable e = new GetBacktraceException(node, stackTraceElementsLimit);
-            stackTraceLength = getStackTrace(e).length;
-        }
+        return getBacktraceLocations(context, language, 0, length, node);
+    }
+
+    @TruffleBoundary
+    public Object getBacktraceLocations(RubyContext context, RubyLanguage language, int start, int length, Node node) {
+        assert start >= 0;
+        assert length >= 0 || length == GetBacktraceException.UNLIMITED;
+
+        final int stackTraceLength = getStackTrace(start, length, node).length;
 
         // Omitting more locations than available should return nil.
         if (stackTraceLength == 0) {
@@ -292,11 +315,12 @@ public final class Backtrace {
                     : ArrayHelpers.createEmptyArray(context, language);
         }
 
-        final int locationsLength = length < 0
-                ? stackTraceLength + 1 + length
-                // We use Math.min because length > activationsLength is possible and
-                // activationsLength > length is too whenever there is a #raiseException set.
-                : Math.min(stackTraceLength, length);
+        final int available = stackTraceLength - start;
+        final int locationsLength = length == GetBacktraceException.UNLIMITED
+                ? available
+                // We use Math.min because length > available is possible and
+                // available > length is too whenever there is a #raiseException or precomputed stackTrace.
+                : Math.min(available, length);
 
         final Object[] locations = new Object[locationsLength];
         for (int i = 0; i < locationsLength; i++) {
@@ -304,10 +328,11 @@ public final class Backtrace {
                     context.getCoreLibrary().threadBacktraceLocationClass,
                     language.threadBacktraceLocationShape,
                     this,
-                    i);
+                    start + i);
             AllocationTracing.trace(instance, node);
             locations[i] = instance;
         }
+
         return ArrayHelpers.createArray(context, language, locations);
     }
 
