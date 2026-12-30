@@ -118,6 +118,11 @@ describe 'Kernel#caller' do
     caller(omit).should == []
   end
 
+  it "returns [] when length is 0 even if omitting more locations than available" do
+    caller(0, 0).should == []
+    caller(100, 0).should == []
+  end
+
   it "must return the same locations when called with 1..-1 and when called with no arguments" do
     caller.should == caller(1..-1)
   end

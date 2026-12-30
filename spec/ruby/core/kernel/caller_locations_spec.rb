@@ -97,6 +97,11 @@ describe 'Kernel#caller_locations' do
     caller_locations(omit).should == []
   end
 
+  it "returns [] when length is 0 even if omitting more locations than available" do
+    caller_locations(0, 0).should == []
+    caller_locations(100, 0).should == []
+  end
+
   it 'returns the locations as Thread::Backtrace::Location instances' do
     locations = KernelSpecs::CallerLocationsTest.locations
 

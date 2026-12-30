@@ -187,8 +187,14 @@ public abstract class ThreadNodes {
                     length);
 
             // If the thread is dead or aborting the SafepointAction will not run.
+            if (backtrace == null) {
+                return nil;
+            }
+            if (length == 0) {
+                return createEmptyArray();
+            }
             // Must return nil if omitting more entries than available.
-            if (backtrace == null || omit > backtrace.getTotalUnderlyingElements()) {
+            if (omit > backtrace.getTotalUnderlyingElements()) {
                 return nil;
             }
 
@@ -312,6 +318,9 @@ public abstract class ThreadNodes {
                     length);
             if (backtrace == null) {
                 return nil;
+            }
+            if (length == 0) {
+                return createEmptyArray();
             }
             return backtrace.getBacktraceLocations(getContext(), getLanguage(), length, this);
         }

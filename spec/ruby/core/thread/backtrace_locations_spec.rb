@@ -101,6 +101,11 @@ describe "Thread#backtrace_locations" do
     Thread.current.backtrace_locations(omit).should == []
   end
 
+  it "returns [] when length is 0 even if omitting more locations than available" do
+    Thread.current.backtrace_locations(0, 0).should == []
+    Thread.current.backtrace_locations(100, 0).should == []
+  end
+
   it "without argument is the same as showing all locations with 0..-1" do
     Thread.current.backtrace_locations.map(&:to_s).should == Thread.current.backtrace_locations(0..-1).map(&:to_s)
   end

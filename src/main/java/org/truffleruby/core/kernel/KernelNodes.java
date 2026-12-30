@@ -413,17 +413,21 @@ public abstract class KernelNodes {
         }
 
         @Specialization
-        Object callerLocations(int omit, int length) {
+        Object callerLocations(int omit, int length,
+                @Cached @Exclusive InlinedConditionProfile zeroLengthProfile) {
             assert omit >= 0;
             assert length >= 0;
+            if (zeroLengthProfile.profile(this, length == 0)) {
+                return createEmptyArray();
+            }
             return innerCallerLocations(omit, length);
         }
 
         @Specialization(guards = "isRubyRange(range)")
         Object callerLocationsRange(Object range, NotProvided length,
                 @Cached RangeNodes.NormalizedStartLengthNode startLengthNode,
-                @Cached InlinedConditionProfile outOfBoundsProfile,
-                @Cached InlinedConditionProfile emptyProfile) {
+                @Cached @Exclusive InlinedConditionProfile outOfBoundsProfile,
+                @Cached @Exclusive InlinedConditionProfile emptyProfile) {
             // Always skip #caller_locations / #caller.
             final Backtrace backtrace = getContext().getCallStack().getBacktrace(this, 1);
             final int size = backtrace.getStackTrace().length;

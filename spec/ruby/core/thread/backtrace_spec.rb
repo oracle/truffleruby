@@ -104,6 +104,11 @@ describe "Thread#backtrace" do
     Thread.current.backtrace(omit).should == []
   end
 
+  it "returns [] when length is 0 even if omitting more locations than available" do
+    Thread.current.backtrace(0, 0).should == []
+    Thread.current.backtrace(100, 0).should == []
+  end
+
   it "coerces the arguments to integers" do
     Thread.current.backtrace(1.1, 1.1).should == Thread.current.backtrace(1, 1)
     Thread.current.backtrace(1.1..1.1).should == Thread.current.backtrace(1..1)
