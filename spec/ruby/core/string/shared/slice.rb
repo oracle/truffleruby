@@ -82,6 +82,8 @@ describe :string_slice_index_length, shared: true do
 
   it "returns the remainder of self when length is a large integer" do
     "hello there".send(@method, 0, fixnum_max).should == "hello there"
+    "hello there".send(@method, 1, 2**31 - 1).should == "ello there"
+    "hello there".send(@method, 1, fixnum_max).should == "ello there"
   end
 
   it "returns a string with the same encoding as self" do

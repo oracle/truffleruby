@@ -1419,7 +1419,7 @@ public abstract class StringPrimitiveNodes {
                 return nil;
             }
 
-            if (lengthTooLongProfile.profile(this, normalizedIndex + length > stringByteLength)) {
+            if (lengthTooLongProfile.profile(this, length > stringByteLength - normalizedIndex)) {
                 length = stringByteLength - normalizedIndex;
             }
 
@@ -2425,7 +2425,7 @@ public abstract class StringPrimitiveNodes {
 
             int normalizedCodePointLength = codePointLength;
             if (tooLargeTotalProfile
-                    .profile(this, normalizedCodePointOffset + normalizedCodePointLength > stringCodePointLength)) {
+                    .profile(this, normalizedCodePointLength > stringCodePointLength - normalizedCodePointOffset)) {
                 normalizedCodePointLength = stringCodePointLength - normalizedCodePointOffset;
             }
 
