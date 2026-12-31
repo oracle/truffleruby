@@ -48,7 +48,8 @@ class String
     return str unless Primitive.undefined?(str)
 
     # Convert to (int index, int length) form.
-    if Primitive.undefined?(length) && (range = Truffle::RangeOperations.range_values(index_or_range))
+    if Primitive.undefined?(length) && !Primitive.is_a?(index_or_range, Integer) &&
+        (range = Primitive.is_a?(index_or_range, Range) ? index_or_range : Truffle::RangeOperations.range_values(index_or_range))
       index, length = Primitive.range_normalized_start_length(range, bytesize)
       return if index < 0 or index > bytesize
       return byteslice 0, 0 if length < 0
