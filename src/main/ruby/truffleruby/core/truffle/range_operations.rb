@@ -182,7 +182,7 @@ module Truffle
     # #begin, #end and #exclude_end?), or nil.
     def self.range_values(object)
       return object if Primitive.is_a?(object, Range)
-      return nil if Primitive.is_a?(object, Integer) || Primitive.is_a?(object, Enumerator::ArithmeticSequence)
+      return nil if Primitive.is_a?(object, Enumerator::ArithmeticSequence)
 
       first = Truffle::Type.check_funcall(object, :begin)
       return nil if Primitive.undefined?(first)
