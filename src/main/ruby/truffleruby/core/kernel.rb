@@ -478,7 +478,9 @@ module Kernel
     randomizer = Primitive.thread_randomizer
     if Primitive.nil?(limit)
       randomizer.random_float
-    elsif (range = Truffle::RangeOperations.range_values(limit))
+    elsif Primitive.is_a?(limit, Integer)
+      limit == 0 ? randomizer.random_float : Truffle::RandomOperations.rand_int(randomizer, limit, false)
+    elsif (range = Primitive.is_a?(limit, Range) ? limit : Truffle::RangeOperations.range_values(limit))
       begin
         Truffle::RandomOperations.rand_range(randomizer, range)
       rescue ArgumentError # invalid argument - negative limit
