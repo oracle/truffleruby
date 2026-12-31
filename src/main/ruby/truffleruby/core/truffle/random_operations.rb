@@ -34,13 +34,16 @@ module Truffle
           check_float(limit_float)
           r = randomizer.random_float
           r *= limit_float if limit_float > 0.0
-          r
+          return r
         end
-      elsif (range = Primitive.is_a?(limit, Range) ? limit : Truffle::RangeOperations.range_values(limit))
-        rand_range(randomizer, range)
-      else
-        error == ArgumentError ? invalid_argument(limit) : Primitive.rb_num2long(limit)
       end
+
+      if (range = Primitive.is_a?(limit, Range) ? limit : Truffle::RangeOperations.range_values(limit))
+        v = rand_range(randomizer, range)
+        return v unless Primitive.undefined?(v)
+      end
+
+      error == ArgumentError ? invalid_argument(limit) : Primitive.rb_num2long(limit)
     end
 
     def self.check_float(value)
@@ -49,7 +52,7 @@ module Truffle
     end
 
     def self.invalid_argument(limit)
-      raise ArgumentError, "invalid argument - negative limit: #{limit}"
+      raise ArgumentError, "invalid argument - #{limit}"
     end
 
     def self.rand_int(randomizer, limit, restricted)
@@ -65,7 +68,12 @@ module Truffle
       b, e, exclude_end = range.begin, range.end, range.exclude_end?
       raise Errno::EDOM if Primitive.nil?(b) || Primitive.nil?(e)
 
-      diff = e - b
+      diff = if Primitive.is_a?(e, Integer) || Primitive.is_a?(e, Float)
+               e - b
+             else
+               Truffle::Type.check_funcall(e, :-, [b])
+             end
+      return undefined if Primitive.undefined?(diff)
       if !Primitive.is_a?(diff, Float) &&
         !Primitive.nil?(v = Truffle::Type.rb_check_to_integer(diff, :to_int))
         max = exclude_end ? v - 1 : v
@@ -78,7 +86,6 @@ module Truffle
         scale = 1
         max = v
         mid = 0.5
-        r = 0.0
         if v.infinite?
           min = check_float(Truffle::Type.rb_to_f(b)) / 2.0
           max = check_float(Truffle::Type.rb_to_f(e)) / 2.0

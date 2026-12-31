@@ -221,6 +221,10 @@ describe "Random#rand with Range" do
       Random.new.rand(68..Object.new)
     end.should.raise(ArgumentError)
   end
+
+  it "raises a TypeError when the range boundaries do not respond to #-" do
+    -> { Random.new.rand("a".."z") }.should.raise(TypeError, "no implicit conversion of Range into Integer")
+  end
 end
 
 describe "Random#rand with a Range-like object" do

@@ -181,6 +181,10 @@ describe "Kernel#rand" do
     rand(Time.now..Time.now).should.instance_of?(Time)
   end
 
+  it "raises a TypeError when the range boundaries do not respond to #-" do
+    -> { rand("a".."z") }.should.raise(TypeError, "no implicit conversion of Range into Integer")
+  end
+
   context "given a Range-like object" do
     it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
       range = mock("range-like")
