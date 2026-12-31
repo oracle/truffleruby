@@ -12,13 +12,37 @@
 module Truffle
   module RandomOperations
 
+    # MRI: random_rand / check_random_number
+    def self.random(randomizer, limit)
+      v = rand_random(randomizer, limit)
+      if Primitive.nil?(v)
+        invalid_argument(limit)
+      elsif Primitive.undefined?(v)
+        Primitive.rb_num2long(limit)
+      else
+        v
+      end
+    end
+
+    # MRI: rand_random_number
+    def self.random_number(randomizer, limit)
+      v = rand_random(randomizer, limit)
+      if Primitive.nil?(v)
+        randomizer.random_float
+      elsif Primitive.undefined?(v)
+        invalid_argument(limit)
+      else
+        v
+      end
+    end
+
     # MRI: rand_random
-    def self.random(randomizer, limit, error)
+    def self.rand_random(randomizer, limit)
       if Primitive.undefined?(limit)
         return randomizer.random_float
       end
 
-      invalid_argument(limit) if Primitive.nil?(limit)
+      return nil if Primitive.nil?(limit)
 
       unless Primitive.is_a?(limit, Float)
         if limit_int = Truffle::Type.rb_check_to_integer(limit, :to_int)
@@ -28,10 +52,10 @@ module Truffle
 
       limit_float = Truffle::Type.rb_check_to_float(limit)
       if !Primitive.nil?(limit_float)
+        check_float(limit_float)
         if limit_float < 0.0
-          invalid_argument(limit)
+          return nil
         else
-          check_float(limit_float)
           r = randomizer.random_float
           r *= limit_float if limit_float > 0.0
           return r
@@ -39,11 +63,10 @@ module Truffle
       end
 
       if (range = Primitive.is_a?(limit, Range) ? limit : Truffle::RangeOperations.range_values(limit))
-        v = rand_range(randomizer, range)
-        return v unless Primitive.undefined?(v)
+        return rand_range(randomizer, range)
       end
 
-      error == ArgumentError ? invalid_argument(limit) : Primitive.rb_num2long(limit)
+      undefined
     end
 
     def self.check_float(value)
@@ -56,9 +79,9 @@ module Truffle
     end
 
     def self.rand_int(randomizer, limit, restricted)
-      invalid_argument(limit) if limit == 0
+      return nil if limit == 0
       if limit < 0
-        invalid_argument(limit) if restricted
+        return nil if restricted
         limit = -limit
       end
       randomizer.random_integer(limit - 1)
@@ -74,14 +97,12 @@ module Truffle
                Truffle::Type.check_funcall(e, :-, [b])
              end
       return undefined if Primitive.undefined?(diff)
+      raise Errno::EDOM if Primitive.nil?(diff)
+
       if !Primitive.is_a?(diff, Float) &&
         !Primitive.nil?(v = Truffle::Type.rb_check_to_integer(diff, :to_int))
         max = exclude_end ? v - 1 : v
-        if max >= 0
-          v = randomizer.random_integer(max)
-        else
-          invalid_argument(range)
-        end
+        v = max >= 0 ? randomizer.random_integer(max) : nil
       elsif !Primitive.nil?(v = Truffle::Type.rb_check_to_float(diff))
         scale = 1
         max = v
@@ -106,9 +127,13 @@ module Truffle
         elsif max == 0.0 && !exclude_end
           v = 0.0
         else
-          invalid_argument(range)
+          v = nil
         end
+      else
+        v = nil
       end
+
+      return nil if Primitive.nil?(v)
 
       if Primitive.is_a?(b, Integer) && Primitive.is_a?(v, Integer)
         return b + v

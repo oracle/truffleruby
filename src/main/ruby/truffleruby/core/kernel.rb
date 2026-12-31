@@ -479,11 +479,7 @@ module Kernel
     unless Primitive.nil?(limit)
       unless Primitive.is_a?(limit, Integer)
         if (range = Primitive.is_a?(limit, Range) ? limit : Truffle::RangeOperations.range_values(limit))
-          v = begin
-            Truffle::RandomOperations.rand_range(randomizer, range)
-          rescue ArgumentError
-            nil
-          end
+          v = Truffle::RandomOperations.rand_range(randomizer, range)
           return v unless Primitive.undefined?(v)
         end
 

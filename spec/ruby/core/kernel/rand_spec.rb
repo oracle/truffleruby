@@ -167,6 +167,10 @@ describe "Kernel#rand" do
     rand(1..0).should == nil
   end
 
+  it "returns nil when subtracting the range boundaries does not return a Numeric" do
+    rand([1]..[2]).should == nil
+  end
+
   it "returns the range start/end when Float range is 0" do
     rand(1.0..1.0).should.eql?(1.0)
   end
