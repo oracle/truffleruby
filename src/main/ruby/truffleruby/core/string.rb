@@ -65,7 +65,7 @@ class String
         return if length < 0
       end
 
-      length = bytesize unless Primitive.integer_fits_into_int?(index)
+      length = bytesize unless Primitive.integer_fits_into_int?(length)
       return if index < 0 or index > bytesize
     end
 

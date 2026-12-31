@@ -80,6 +80,10 @@ describe :string_slice_index_length, shared: true do
     "hello there".send(@method, -3,2).should == "er"
   end
 
+  it "returns the remainder of self when length is a large integer" do
+    "hello there".send(@method, 0, fixnum_max).should == "hello there"
+  end
+
   it "returns a string with the same encoding as self" do
     s = "hello there"
     s.send(@method, 1, 9).encoding.should == s.encoding
