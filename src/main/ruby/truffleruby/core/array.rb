@@ -400,6 +400,7 @@ class Array
   def fetch(idx, default = undefined)
     orig = idx
     idx = Primitive.rb_num2int idx
+    size = Primitive.array_size(self)
 
     idx += size if idx < 0
 
