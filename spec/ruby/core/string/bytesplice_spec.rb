@@ -74,6 +74,15 @@ describe "String#bytesplice" do
     -> { "hello".bytesplice(range, "xxx", 0..0) }.should.raise(TypeError, "wrong argument type Object (expected Range)")
   end
 
+  it "raises TypeError with the built-in class name when nil, true, or false is given where a Range is expected" do
+    -> { "hello".bytesplice(nil, "xxx") }.should.raise(TypeError, "wrong argument type nil (expected Range)")
+    -> { "hello".bytesplice(true, "xxx") }.should.raise(TypeError, "wrong argument type true (expected Range)")
+    -> { "hello".bytesplice(false, "xxx") }.should.raise(TypeError, "wrong argument type false (expected Range)")
+    -> { "hello".bytesplice(0..1, "xxx", nil) }.should.raise(TypeError, "wrong argument type nil (expected Range)")
+    -> { "hello".bytesplice(0..1, "xxx", true) }.should.raise(TypeError, "wrong argument type true (expected Range)")
+    -> { "hello".bytesplice(0..1, "xxx", false) }.should.raise(TypeError, "wrong argument type false (expected Range)")
+  end
+
   it "replaces on an empty string" do
     "".bytesplice(0, 0, "").should == ""
     "".bytesplice(0, 0, "xxx").should == "xxx"
