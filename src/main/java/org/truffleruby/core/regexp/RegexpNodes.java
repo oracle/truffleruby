@@ -28,7 +28,6 @@ import org.truffleruby.annotations.Primitive;
 import org.truffleruby.builtins.PrimitiveArrayArgumentsNode;
 import org.truffleruby.core.array.RubyArray;
 import org.truffleruby.core.cast.ToStrNode;
-import org.truffleruby.core.encoding.Encodings;
 import org.truffleruby.core.encoding.RubyEncoding;
 import org.truffleruby.core.encoding.TStringUtils;
 import org.truffleruby.core.klass.RubyClass;
@@ -141,8 +140,8 @@ public abstract class RegexpNodes {
                 final NameEntry e = iter.next();
                 final byte[] bytes = Arrays.copyOfRange(e.name, e.nameP, e.nameEnd);
 
-                var tstring = TStringUtils.fromByteArray(bytes, Encodings.UTF_8);
-                final RubySymbol name = getSymbol(tstring, Encodings.UTF_8);
+                var tstring = TStringUtils.fromByteArray(bytes, regexp.encoding);
+                final RubySymbol name = getSymbol(tstring, regexp.encoding);
 
                 final int[] backrefs = e.getBackRefs();
                 final RubyArray backrefsRubyArray = createArray(backrefs);

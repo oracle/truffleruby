@@ -264,7 +264,7 @@ module Truffle
 
       if bytesize < start || start < 0
         if is_range
-          raise RangeError, "#{index_or_range} out of range"
+          raise RangeError, "#{index_or_range.inspect} out of range"
         else
           raise IndexError, "index #{index_or_range} out of string"
         end
@@ -350,7 +350,9 @@ module Truffle
         raise IndexError, "unable to find character at: #{index}"
       end
 
-      if count
+      if Primitive.undefined?(count)
+        bs = index == string.size ? 0 : Primitive.string_character_index_to_byte_index(string, index + 1) - bi
+      else
         count = Primitive.convert_with_to_int count
 
         if count < 0
@@ -358,13 +360,13 @@ module Truffle
         end
 
         total = index + count
-        if total >= string.size
+        if count == 0
+          bs = 0
+        elsif total >= string.size
           bs = string.bytesize - bi
         else
           bs = Primitive.string_character_index_to_byte_index(string, total) - bi
         end
-      else
-        bs = index == string.size ? 0 : Primitive.string_character_index_to_byte_index(string, index + 1) - bi
       end
 
       replacement = Primitive.convert_with_to_str(replacement)
@@ -384,40 +386,27 @@ module Truffle
       Primitive.string_splice(string, replacement, start, index.bytesize, enc)
     end
 
-    def self.assign_range(string, range, replacement)
+    def self.assign_range(string, range, replacement, original_range = range)
       start, length = Primitive.range_normalized_start_length(range, string.size)
-      stop = start + length - 1
+      raise RangeError, "#{original_range.inspect} out of range" if start < 0 || start > string.size
 
-      raise RangeError, "#{range} out of range" if start < 0 or start > string.size
-
-      bi = Primitive.string_character_index_to_byte_index(string, start)
-      raise IndexError, "unable to find character at: #{start}" unless bi
-
-      if stop < start
-        bs = 0
-      elsif stop >= string.size
-        bs = string.bytesize - bi
-      else
-        bs = Primitive.string_character_index_to_byte_index(string, stop + 1) - bi
-      end
-
-      replacement = Primitive.convert_with_to_str(replacement)
-      enc = Primitive.encoding_ensure_compatible_str string, replacement
-
-      Primitive.string_splice(string, replacement, bi, bs, enc)
+      length = 0 if length < 0
+      assign_index(string, start, length, replacement)
     end
 
     def self.assign_regexp(string, index, count, replacement)
-      if count
-        count = Primitive.convert_with_to_int count
-      else
-        count = 0
-      end
-
       if match = Truffle::RegexpOperations.match(index, string)
         ms = match.size
       else
-        raise IndexError, 'regexp does not match'
+        raise IndexError, 'regexp not matched'
+      end
+
+      if Primitive.undefined?(count)
+        count = 0
+      elsif Primitive.is_a?(count, String) || Primitive.is_a?(count, Symbol)
+        count = Primitive.match_data_name_to_backref_number(match, count)
+      else
+        count = Primitive.convert_with_to_int count
       end
 
       count += ms if count < 0 and -count < ms

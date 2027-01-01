@@ -48,33 +48,35 @@ class String
     return str unless Primitive.undefined?(str)
 
     # Convert to (int index, int length) form.
-    if Primitive.undefined?(length) && (range = Truffle::RangeOperations.range_values(index_or_range))
+    if Primitive.undefined?(length) && !Primitive.is_a?(index_or_range, Integer) &&
+        (range = Primitive.is_a?(index_or_range, Range) ? index_or_range : Truffle::RangeOperations.range_values(index_or_range))
+      bytesize = self.bytesize
       index, length = Primitive.range_normalized_start_length(range, bytesize)
       return if index < 0 or index > bytesize
       return byteslice 0, 0 if length < 0
     else
       index = Primitive.rb_num2long(index_or_range)
+      unless Primitive.undefined?(length)
+        length = Primitive.rb_num2long(length)
+        return if length < 0
+      end
+
+      bytesize = self.bytesize
       index += bytesize if index < 0
+      return if index < 0 or index > bytesize
 
       if Primitive.undefined?(length)
         return if index == bytesize
         length = 1
       else
-        length = Primitive.rb_num2long(length)
-        return if length < 0
+        length = Primitive.min(bytesize - index, length)
       end
-
-      length = bytesize unless Primitive.integer_fits_into_int?(index)
-      return if index < 0 or index > bytesize
     end
 
     byteslice index, length
   end
 
   def bytesplice(index_or_range, *args)
-    range = Truffle::RangeOperations.range_values(index_or_range)
-    is_range = !Primitive.nil?(range)
-
     length = undefined
     str_index_or_range = undefined
     str_length = undefined
@@ -82,10 +84,10 @@ class String
     when 1
       str = args[0]
     when 2
-      if is_range
-        str, str_index_or_range = args
-      else
+      if Primitive.is_a?(index_or_range, Integer)
         length, str = args
+      else
+        str, str_index_or_range = args
       end
     when 4
       length, str, str_index_or_range, str_length = args
@@ -94,23 +96,28 @@ class String
     end
 
     if Primitive.undefined?(length)
-      raise TypeError, "wrong argument type #{Primitive.class(index_or_range)} (expected Range)" unless is_range
+      range = Primitive.is_a?(index_or_range, Range) ? index_or_range : Truffle::RangeOperations.range_values(index_or_range)
+      if Primitive.nil?(range)
+        raise TypeError, "wrong argument type #{Truffle::Type.to_class_name(index_or_range)} (expected Range)"
+      end
 
       start, len = Primitive.range_normalized_start_length(range, bytesize)
       len = Primitive.max(0, len)
+      is_range = true
     else
       start = Primitive.convert_with_to_int(index_or_range)
       start += bytesize if start < 0
       len = Primitive.convert_with_to_int(length)
+      is_range = false
     end
 
     str = Primitive.convert_with_to_str(str)
 
     if !Primitive.undefined?(str_index_or_range)
       if Primitive.undefined?(str_length)
-        str_range = Truffle::RangeOperations.range_values(str_index_or_range)
+        str_range = Primitive.is_a?(str_index_or_range, Range) ? str_index_or_range : Truffle::RangeOperations.range_values(str_index_or_range)
         if Primitive.nil?(str_range)
-          raise TypeError, "wrong argument type #{Primitive.class(str_index_or_range)} (expected Range)"
+          raise TypeError, "wrong argument type #{Truffle::Type.to_class_name(str_index_or_range)} (expected Range)"
         end
 
         str_start, str_len = Primitive.range_normalized_start_length(str_range, str.bytesize)
@@ -907,31 +914,32 @@ class String
 
     if Primitive.undefined?(replacement)
       replacement = count_or_replacement
-      count = nil
+
+      case index
+      when Integer
+        Truffle::StringOperations.assign_index(self, index, undefined, replacement)
+      when String
+        Truffle::StringOperations.assign_string(self, index, replacement)
+      when Range
+        Truffle::StringOperations.assign_range(self, index, replacement)
+      when Regexp
+        Truffle::StringOperations.assign_regexp(self, index, undefined, replacement)
+      else
+        if (range = Truffle::RangeOperations.range_values(index))
+          Truffle::StringOperations.assign_range(self, range, replacement, index)
+        else
+          index = Primitive.convert_with_to_int(index)
+          Truffle::StringOperations.assign_index(self, index, undefined, replacement)
+        end
+      end
     else
       count = count_or_replacement
-    end
 
-    case index
-    when Integer
-      Truffle::StringOperations.assign_index(self, index, count, replacement)
-    when String
-      Truffle::StringOperations.assign_string(self, index, replacement)
-    when Range
-      Truffle::StringOperations.assign_range(self, index, replacement)
-    when Regexp
-      Truffle::StringOperations.assign_regexp(self, index, count, replacement)
-    else
-      if !count && (range = Truffle::RangeOperations.range_values(index))
-        return Truffle::StringOperations.assign_range(self, range, replacement)
-      end
-
-      index = Primitive.convert_with_to_int index
-
-      if count
-        return self[index, count] = replacement
+      if Primitive.is_a?(index, Regexp)
+        Truffle::StringOperations.assign_regexp(self, index, count, replacement)
       else
-        return self[index] = replacement
+        index = Primitive.convert_with_to_int(index)
+        Truffle::StringOperations.assign_index(self, index, count, replacement)
       end
     end
 
@@ -1347,5 +1355,13 @@ class String
   def unicode_normalized?(form = :nfc)
     require 'unicode_normalize/normalize.rb' unless defined? UnicodeNormalize
     UnicodeNormalize.normalized?(self, form)
+  end
+
+  private def index_fallback(index)
+    if (range = Truffle::RangeOperations.range_values(index))
+      self[range]
+    else
+      self[Primitive.rb_num2long(index)]
+    end
   end
 end

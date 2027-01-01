@@ -80,6 +80,12 @@ describe :string_slice_index_length, shared: true do
     "hello there".send(@method, -3,2).should == "er"
   end
 
+  it "returns the remainder of self when length is a large integer" do
+    "hello there".send(@method, 0, fixnum_max).should == "hello there"
+    "hello there".send(@method, 1, 2**31 - 1).should == "ello there"
+    "hello there".send(@method, 1, fixnum_max).should == "ello there"
+  end
+
   it "returns a string with the same encoding as self" do
     s = "hello there"
     s.send(@method, 1, 9).encoding.should == s.encoding
@@ -314,6 +320,16 @@ describe :string_slice_range, shared: true do
     "hello there".send(@method, (..-4)).should == "hello th"
     "hello there".send(@method, (...-4)).should == "hello t"
     "hello there".send(@method, (...nil)).should == "hello there"
+  end
+end
+
+describe :string_slice_range_like_object, shared: true do
+  it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
+    range = mock("range-like")
+    range.should_receive(:begin).and_return(1)
+    range.should_receive(:end).and_return(2)
+    range.should_receive(:exclude_end?).and_return(false)
+    "abcd".send(@method, range).should == "bc"
   end
 end
 

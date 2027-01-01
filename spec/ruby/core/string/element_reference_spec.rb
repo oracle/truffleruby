@@ -14,6 +14,10 @@ describe "String#[] with Range" do
   it_behaves_like :string_slice_range, :[]
 end
 
+describe "String#[] with a Range-like object" do
+  it_behaves_like :string_slice_range_like_object, :[]
+end
+
 describe "String#[] with Regexp" do
   it_behaves_like :string_slice_regexp, :[]
 end
@@ -32,14 +36,4 @@ end
 
 describe "String#[] with Symbol" do
   it_behaves_like :string_slice_symbol, :[]
-end
-
-describe "String#[] with an object that is not a Range" do
-  it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
-    range = mock("range-like")
-    range.should_receive(:begin).and_return(1)
-    range.should_receive(:end).and_return(2)
-    range.should_receive(:exclude_end?).and_return(false)
-    "abcd"[range].should == "bc"
-  end
 end

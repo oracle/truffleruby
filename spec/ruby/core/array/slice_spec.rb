@@ -99,6 +99,28 @@ describe "Array#slice!" do
     a.should == [1, 2, 3, 4]
   end
 
+  it "returns [] and does not modify the array when given a reversed range" do
+    a = [1, 2, 3]
+    a.slice!(2..0).should == []
+    a.should == [1, 2, 3]
+    a.slice!(2..1).should == []
+    a.should == [1, 2, 3]
+    a.slice!(..-5).should == []
+    a.should == [1, 2, 3]
+  end
+
+  it "returns [] and does not modify the array when range start equals array size" do
+    a = [1, 2]
+    a.slice!(2..3).should == []
+    a.should == [1, 2]
+    a.slice!(2...2).should == []
+    a.should == [1, 2]
+
+    b = []
+    b.slice!(0..0).should == []
+    b.should == []
+  end
+
   it "calls to_int on range arguments" do
     from = mock('from')
     to = mock('to')
@@ -107,16 +129,32 @@ describe "Array#slice!" do
     def from.<=>(o) 0 end
     def to.<=>(o) 0 end
 
-    def from.to_int() 1 end
-    def to.to_int() -2 end
+    from.should_receive(:to_int).once.and_return(1)
+    to.should_receive(:to_int).once.and_return(-2)
 
     a = [1, 2, 3, 4, 5]
 
     a.slice!(from .. to).should == [2, 3, 4]
     a.should == [1, 5]
 
-    -> { a.slice!("a" .. "b")  }.should.raise(TypeError)
-    -> { a.slice!(from .. "b") }.should.raise(TypeError)
+    from2 = mock('from2')
+    def from2.<=>(o) 0 end
+    from2.should_receive(:to_int).once.and_return(1)
+
+    -> { a.slice!("a" .. "b")   }.should.raise(TypeError)
+    -> { a.slice!(from2 .. "b") }.should.raise(TypeError)
+  end
+
+  describe "with a Range-like object" do
+    it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
+      range = mock("range-like")
+      range.should_receive(:begin).and_return(1)
+      range.should_receive(:end).and_return(2)
+      range.should_receive(:exclude_end?).and_return(false)
+      a = [1, 2, 3, 4]
+      a.slice!(range).should == [2, 3]
+      a.should == [1, 4]
+    end
   end
 
   it "returns last element for consecutive calls at zero index" do
@@ -215,17 +253,5 @@ end
 describe "Array#slice" do
   it "is an alias of Array#[]" do
     Array.instance_method(:slice).should == Array.instance_method(:[])
-  end
-end
-
-describe "Array#slice! with an object that is not a Range" do
-  it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
-    range = mock("range-like")
-    range.should_receive(:begin).and_return(1)
-    range.should_receive(:end).and_return(2)
-    range.should_receive(:exclude_end?).and_return(false)
-    a = [1, 2, 3, 4]
-    a.slice!(range).should == [2, 3]
-    a.should == [1, 4]
   end
 end

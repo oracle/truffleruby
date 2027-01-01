@@ -17,6 +17,10 @@ describe "String#byteslice with Range" do
   it_behaves_like :string_slice_range, :byteslice
 end
 
+describe "String#byteslice with a Range-like object" do
+  it_behaves_like :string_slice_range_like_object, :byteslice
+end
+
 describe "String#byteslice on non ASCII strings" do
   it "returns byteslice of unicode strings" do
     "\u3042".byteslice(1).should == "\x81".dup.force_encoding("UTF-8")
@@ -29,15 +33,5 @@ describe "String#byteslice on non ASCII strings" do
     "ruby".encode("UTF-8").slice(0).encoding.should == Encoding::UTF_8
     "ruby".encode("US-ASCII").slice(0).encoding.should == Encoding::US_ASCII
     "ruby".encode("Windows-1251").slice(0).encoding.should == Encoding::Windows_1251
-  end
-end
-
-describe "String#byteslice with an object that is not a Range" do
-  it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
-    range = mock("range-like")
-    range.should_receive(:begin).and_return(1)
-    range.should_receive(:end).and_return(2)
-    range.should_receive(:exclude_end?).and_return(false)
-    "abcd".byteslice(range).should == "bc"
   end
 end

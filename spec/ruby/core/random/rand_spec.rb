@@ -155,6 +155,12 @@ describe "Random#rand with Float" do
       Random.new.rand(-1.234567)
     end.should.raise(ArgumentError)
   end
+
+  it "raises Errno::EDOM when the argument is infinite or NaN" do
+    -> { Random.new.rand(Float::INFINITY) }.should.raise(Errno::EDOM)
+    -> { Random.new.rand(-Float::INFINITY) }.should.raise(Errno::EDOM)
+    -> { Random.new.rand(Float::NAN) }.should.raise(Errno::EDOM)
+  end
 end
 
 describe "Random#rand with Range" do
@@ -221,9 +227,23 @@ describe "Random#rand with Range" do
       Random.new.rand(68..Object.new)
     end.should.raise(ArgumentError)
   end
+
+  it "raises a TypeError when the range boundaries do not respond to #-" do
+    -> { Random.new.rand("a".."z") }.should.raise(TypeError, "no implicit conversion of Range into Integer")
+  end
+
+  it "raises an ArgumentError when the range is empty" do
+    -> { Random.new.rand(1..0) }.should.raise(ArgumentError, "invalid argument - 1..0")
+    -> { Random.new.rand(1...1) }.should.raise(ArgumentError, "invalid argument - 1...1")
+    -> { Random.new.rand(1.0...1.0) }.should.raise(ArgumentError, "invalid argument - 1.0...1.0")
+  end
+
+  it "raises an ArgumentError when subtracting the range boundaries does not return a Numeric" do
+    -> { Random.new.rand([1]..[2]) }.should.raise(ArgumentError, "invalid argument - [1]..[2]")
+  end
 end
 
-describe "Random#rand with an object that is not a Range" do
+describe "Random#rand with a Range-like object" do
   it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
     range = mock("range-like")
     range.should_receive(:begin).and_return(5)

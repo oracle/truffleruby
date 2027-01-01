@@ -26,4 +26,11 @@ describe "Regexp#names" do
   it "returns each capture name only once" do
     /n(?<cap>ee)d(?<cap>le)/.names.should == ['cap']
   end
+
+  it "returns capture names in the encoding of the Regexp" do
+    name = "\u3042".encode(Encoding::EUC_JP)
+    names = /(?<#{name}>.)/.names
+    names.should == [name]
+    names[0].encoding.should == Encoding::EUC_JP
+  end
 end

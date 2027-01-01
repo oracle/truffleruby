@@ -7,9 +7,9 @@ describe 'Comparable#clamp' do
     two = ComparableSpecs::WithOnlyCompareDefined.new(2)
     c = ComparableSpecs::Weird.new(3)
 
-    -> { c.clamp(two, one) }.should.raise(ArgumentError)
+    -> { c.clamp(two, one) }.should.raise(ArgumentError, "min argument must be less than or equal to max argument")
     one.should_receive(:<=>).any_number_of_times.and_return(nil)
-    -> { c.clamp(one, two) }.should.raise(ArgumentError)
+    -> { c.clamp(one, two) }.should.raise(ArgumentError, "comparison of ComparableSpecs::WithOnlyCompareDefined with ComparableSpecs::WithOnlyCompareDefined failed")
   end
 
   it 'returns self if within the given parameters' do
@@ -106,7 +106,15 @@ describe 'Comparable#clamp' do
     two = ComparableSpecs::WithOnlyCompareDefined.new(2)
     c = ComparableSpecs::Weird.new(3)
 
-    -> { c.clamp(one...two) }.should.raise(ArgumentError)
+    -> { c.clamp(one...two) }.should.raise(ArgumentError, "cannot clamp with an exclusive range")
+  end
+
+  it 'raises an ArgumentError if the range begin is greater than the range end' do
+    one = ComparableSpecs::WithOnlyCompareDefined.new(1)
+    two = ComparableSpecs::WithOnlyCompareDefined.new(2)
+    c = ComparableSpecs::Weird.new(3)
+
+    -> { c.clamp(two..one) }.should.raise(ArgumentError, "min argument must be less than or equal to max argument")
   end
 
   context 'with nil as the max argument' do
@@ -195,7 +203,7 @@ describe 'Comparable#clamp' do
       one = ComparableSpecs::WithOnlyCompareDefined.new(1)
       c = ComparableSpecs::Weird.new(0)
 
-      -> { c.clamp(...one) }.should.raise(ArgumentError)
+      -> { c.clamp(...one) }.should.raise(ArgumentError, "cannot clamp with an exclusive range")
     end
   end
 
@@ -220,14 +228,14 @@ describe 'Comparable#clamp' do
       c.clamp(nil...nil).should.equal?(c)
     end
   end
-end
 
-describe "Comparable#clamp with an object that is not a Range" do
-  it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
-    range = mock("range-like")
-    range.should_receive(:begin).and_return(1)
-    range.should_receive(:end).and_return(2)
-    range.should_receive(:exclude_end?).and_return(false)
-    5.clamp(range).should == 2
+  context 'with a Range-like object' do
+    it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
+      range = mock("range-like")
+      range.should_receive(:begin).and_return(1)
+      range.should_receive(:end).and_return(2)
+      range.should_receive(:exclude_end?).and_return(false)
+      5.clamp(range).should == 2
+    end
   end
 end

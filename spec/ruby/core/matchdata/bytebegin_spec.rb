@@ -70,14 +70,35 @@ ruby_version_is "3.4" do
         end
       end
 
-      it "returns the byte-based offset for the farthest match when multiple named captures use the same name" do
-        match_data = /(?<a>.)(.)(?<a>\d+)(\d)/.match("THX1138.")
-        match_data.bytebegin("a").should == 3
+      it "returns nil when the named capture does not match" do
+        /(?<a>x)?/.match("z").bytebegin("a").should == nil
+      end
+
+      context "when multiple named captures use the same name" do
+        it "returns the byte-based offset for the last match" do
+          match_data = /(?<a>.)(.)(?<a>\d+)(\d)/.match("THX1138.")
+          match_data.bytebegin("a").should == 3
+        end
+
+        it "returns the byte-based offset for the last matched capture when a later group doesn't match" do
+          match_data = /(?<a>x)|(?<a>y)/.match("x")
+          match_data.bytebegin("a").should == 0
+        end
+
+        it "returns nil when none of the groups match" do
+          /(?<a>x)?|(?<a>y)?/.match("z").bytebegin("a").should == nil
+        end
       end
 
       it "returns the byte-based offset for multi-byte names" do
         match_data = /(?<æ>.)(.)(?<b>\d+)(\d)/.match("THX1138.")
         match_data.bytebegin("æ").should == 1
+      end
+
+      it "returns the byte-based offset for non-UTF-8 multi-byte names" do
+        name = "\u3042".encode(Encoding::EUC_JP)
+        match_data = /.(?<#{name}>.)/.match("ab")
+        match_data.bytebegin(name).should == 1
       end
 
       it "raises IndexError if there is no group with the provided name" do
@@ -86,6 +107,15 @@ ruby_version_is "3.4" do
         -> {
           match_data.bytebegin("y")
         }.should.raise(IndexError, "undefined group name reference: y")
+      end
+
+      it "raises IndexError if no group has the given name, even when the argument has an invalid byte sequence" do
+        match_data = /(?<f>foo)/.match("foo")
+        name = "\xFF".b.force_encoding(Encoding::UTF_8)
+
+        -> {
+          match_data.bytebegin(name)
+        }.should.raise(IndexError, /\Aundefined group name reference: /)
       end
     end
 
@@ -110,14 +140,35 @@ ruby_version_is "3.4" do
         end
       end
 
-      it "returns the byte-based offset for the farthest match when multiple named captures use the same name" do
-        match_data = /(?<a>.)(.)(?<a>\d+)(\d)/.match("THX1138.")
-        match_data.bytebegin(:a).should == 3
+      it "returns nil when the named capture does not match" do
+        /(?<a>x)?/.match("z").bytebegin(:a).should == nil
+      end
+
+      context "when multiple named captures use the same name" do
+        it "returns the byte-based offset for the last match" do
+          match_data = /(?<a>.)(.)(?<a>\d+)(\d)/.match("THX1138.")
+          match_data.bytebegin(:a).should == 3
+        end
+
+        it "returns the byte-based offset for the last matched capture when a later group doesn't match" do
+          match_data = /(?<a>x)|(?<a>y)/.match("x")
+          match_data.bytebegin(:a).should == 0
+        end
+
+        it "returns nil when none of the groups match" do
+          /(?<a>x)?|(?<a>y)?/.match("z").bytebegin(:a).should == nil
+        end
       end
 
       it "returns the byte-based offset for multi-byte names" do
         match_data = /(?<æ>.)(.)(?<b>\d+)(\d)/.match("THX1138.")
         match_data.bytebegin(:æ).should == 1
+      end
+
+      it "returns the byte-based offset for non-UTF-8 multi-byte names" do
+        name = "\u3042".encode(Encoding::EUC_JP)
+        match_data = /.(?<#{name}>.)/.match("ab")
+        match_data.bytebegin(name.to_sym).should == 1
       end
 
       it "raises IndexError if there is no group with the provided name" do

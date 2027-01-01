@@ -30,4 +30,11 @@ describe "MatchData#names" do
     r = /(?<hay>hay)(?<dot>.)(?<hay>tack)/
     'haystack'.match(r).names.should == r.names
   end
+
+  it "returns capture names in the encoding of the Regexp" do
+    name = "\u3042".encode(Encoding::EUC_JP)
+    md = "a".match(/(?<#{name}>.)/)
+    md.names.should == [name]
+    md.names[0].encoding.should == Encoding::EUC_JP
+  end
 end

@@ -67,7 +67,7 @@ class Random
   end
 
   def self.rand(limit = undefined)
-    Truffle::RandomOperations.random(Primitive.thread_randomizer, limit, TypeError)
+    Truffle::RandomOperations.random(Primitive.thread_randomizer, limit)
   end
 
   def self.urandom(size)
@@ -93,7 +93,7 @@ class Random
   end
 
   def rand(limit = undefined)
-    Truffle::RandomOperations.random(@randomizer, limit, TypeError)
+    Truffle::RandomOperations.random(@randomizer, limit)
   end
 
   def seed
@@ -128,12 +128,7 @@ module Random::Formatter
                    Truffle::CustomRandomizer.new(self)
                  end
 
-    # Weird case, spec'd for SecureRandom.random_number
-    if Primitive.is_a?(limit, Numeric) and limit <= 0
-      return randomizer.random_float
-    end
-
-    Truffle::RandomOperations.random(randomizer, limit, ArgumentError)
+    Truffle::RandomOperations.random_number(randomizer, limit)
   end
   alias_method :rand, :random_number
 end

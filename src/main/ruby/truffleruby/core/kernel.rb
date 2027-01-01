@@ -476,22 +476,22 @@ module Kernel
 
   def rand(limit = nil)
     randomizer = Primitive.thread_randomizer
-    if Primitive.nil?(limit)
-      randomizer.random_float
-    elsif (range = Truffle::RangeOperations.range_values(limit))
-      begin
-        Truffle::RandomOperations.rand_range(randomizer, range)
-      rescue ArgumentError # invalid argument - negative limit
-        nil
+    unless Primitive.nil?(limit)
+      unless Primitive.is_a?(limit, Integer)
+        if (range = Primitive.is_a?(limit, Range) ? limit : Truffle::RangeOperations.range_values(limit))
+          v = Truffle::RandomOperations.rand_range(randomizer, range)
+          return v unless Primitive.undefined?(v)
+        end
+
+        limit = Primitive.convert_with_to_int(limit)
       end
-    else
-      max = Primitive.convert_with_to_int(limit)
-      if max == 0
-        randomizer.random_float
-      else
-        Truffle::RandomOperations.rand_int(randomizer, max, false)
+
+      unless limit == 0
+        return Truffle::RandomOperations.rand_int(randomizer, limit, false)
       end
     end
+
+    randomizer.random_float
   end
   module_function :rand
 

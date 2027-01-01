@@ -36,10 +36,51 @@ describe "String#bytesplice" do
     "hello".bytesplice(0..-1, "xxx").should == "xxx"
     "hello".bytesplice(0...5, "xxx").should == "xxx"
     "hello".bytesplice(0...6, "xxx").should == "xxx"
+    "hello".bytesplice(2.., "xxx").should == "hexxx"
+    "hello".bytesplice(-2.., "xxx").should == "helxxx"
+    "hello".bytesplice(-2..., "xxx").should == "helxxx"
+  end
+
+  describe "with a Range-like object" do
+    it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
+      range = mock("range-like")
+      range.should_receive(:begin).and_return(1)
+      range.should_receive(:end).and_return(2)
+      range.should_receive(:exclude_end?).and_return(false)
+      s = "abcd"
+      s.bytesplice(range, "X")
+      s.should == "aXd"
+    end
+
+    it "uses #inspect of the object in the RangeError message when out of range" do
+      range = mock("range-like")
+      range.should_receive(:begin).and_return(-5)
+      range.should_receive(:end).and_return(-3)
+      range.should_receive(:exclude_end?).and_return(false)
+      range.should_receive(:inspect).and_return("<range-like>")
+      -> { "abc".bytesplice(range, "X") }.should.raise(RangeError, "<range-like> out of range")
+    end
   end
 
   it "raises TypeError when integer index is provided without length argument" do
     -> { "hello".bytesplice(0, "xxx") }.should.raise(TypeError, "wrong argument type Integer (expected Range)")
+  end
+
+  it "raises TypeError when 3 arguments are given and the first argument is neither an Integer nor a Range" do
+    offset = Object.new
+    -> { "hello".bytesplice(offset, 1, "xxx") }.should.raise(TypeError, "wrong argument type Object (expected Range)")
+
+    range = Object.new
+    -> { "hello".bytesplice(range, "xxx", 0..0) }.should.raise(TypeError, "wrong argument type Object (expected Range)")
+  end
+
+  it "raises TypeError with the built-in class name when nil, true, or false is given where a Range is expected" do
+    -> { "hello".bytesplice(nil, "xxx") }.should.raise(TypeError, "wrong argument type nil (expected Range)")
+    -> { "hello".bytesplice(true, "xxx") }.should.raise(TypeError, "wrong argument type true (expected Range)")
+    -> { "hello".bytesplice(false, "xxx") }.should.raise(TypeError, "wrong argument type false (expected Range)")
+    -> { "hello".bytesplice(0..1, "xxx", nil) }.should.raise(TypeError, "wrong argument type nil (expected Range)")
+    -> { "hello".bytesplice(0..1, "xxx", true) }.should.raise(TypeError, "wrong argument type true (expected Range)")
+    -> { "hello".bytesplice(0..1, "xxx", false) }.should.raise(TypeError, "wrong argument type false (expected Range)")
   end
 
   it "replaces on an empty string" do
@@ -90,6 +131,30 @@ describe "String#bytesplice" do
     "hello".bytesplice(1..2, "HELLO", 0..-1).should == "hHELLOlo"
     "hello".bytesplice(1..2, "HELLO", 0...5).should == "hHELLOlo"
     "hello".bytesplice(1..2, "HELLO", 0...6).should == "hHELLOlo"
+    "hello".bytesplice(1..2, "HELLO", 2..).should == "hLLOlo"
+    "hello".bytesplice(1..2, "HELLO", -2..).should == "hLOlo"
+    "hello".bytesplice(1..2, "HELLO", -2...).should == "hLOlo"
+  end
+
+  describe "with a Range-like str range" do
+    it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
+      str_range = mock("str-range-like")
+      str_range.should_receive(:begin).and_return(1)
+      str_range.should_receive(:end).and_return(2)
+      str_range.should_receive(:exclude_end?).and_return(false)
+
+      "abcd".bytesplice(1..2, "WXYZ", str_range).should == "aXYd"
+    end
+
+    it "uses #inspect of the object in the RangeError message when out of range" do
+      str_range = mock("str-range-like")
+      str_range.should_receive(:begin).and_return(-5)
+      str_range.should_receive(:end).and_return(-3)
+      str_range.should_receive(:exclude_end?).and_return(false)
+      str_range.should_receive(:inspect).and_return("<str-range-like>")
+
+      -> { "abc".bytesplice(0..1, "XYZ", str_range) }.should.raise(RangeError, "<str-range-like> out of range")
+    end
   end
 
   it "raises ArgumentError when integer str index is provided without str length argument" do
@@ -286,17 +351,5 @@ describe "String#bytesplice with multibyte characters" do
     result = s.bytesplice(1..2, sub, 3..5)
     result.should == "hんlo"
     result.encoding.should == Encoding::UTF_8
-  end
-end
-
-describe "String#bytesplice with an object that is not a Range" do
-  it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
-    range = mock("range-like")
-    range.should_receive(:begin).and_return(1)
-    range.should_receive(:end).and_return(2)
-    range.should_receive(:exclude_end?).and_return(false)
-    s = +"abcd"
-    s.bytesplice(range, "X")
-    s.should == "aXd"
   end
 end

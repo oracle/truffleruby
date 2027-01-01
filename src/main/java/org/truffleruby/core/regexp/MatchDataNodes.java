@@ -31,6 +31,7 @@ import dev.truffleruby.shadowed.org.joni.MultiRegion;
 import dev.truffleruby.shadowed.org.joni.NameEntry;
 import dev.truffleruby.shadowed.org.joni.Regex;
 import dev.truffleruby.shadowed.org.joni.exception.ValueException;
+import org.truffleruby.RubyContext;
 import org.truffleruby.annotations.CoreMethod;
 import org.truffleruby.builtins.CoreMethodArrayArgumentsNode;
 import org.truffleruby.annotations.CoreModule;
@@ -38,7 +39,6 @@ import org.truffleruby.annotations.Primitive;
 import org.truffleruby.builtins.PrimitiveArrayArgumentsNode;
 import org.truffleruby.core.array.ArrayUtils;
 import org.truffleruby.core.array.RubyArray;
-import org.truffleruby.core.cast.ToIntNode;
 import org.truffleruby.core.cast.ToLongNode;
 import org.truffleruby.core.encoding.RubyEncoding;
 import org.truffleruby.core.klass.RubyClass;
@@ -49,7 +49,6 @@ import org.truffleruby.language.objects.IsFrozenNodeGen;
 import org.truffleruby.core.string.StringSupport;
 import org.truffleruby.core.string.StringUtils;
 import org.truffleruby.core.symbol.RubySymbol;
-import org.truffleruby.language.Nil;
 import org.truffleruby.language.NotProvided;
 import org.truffleruby.language.RubyBaseNode;
 import org.truffleruby.language.RubyContextSourceNode;
@@ -107,6 +106,35 @@ public abstract class MatchDataNodes {
         for (int i = 0; i < matchData.region.getNumRegs(); i++) {
             getStart(null, matchData, i, InlinedConditionProfile.getUncached(), interop);
             getEnd(null, matchData, i, InlinedConditionProfile.getUncached(), interop);
+        }
+    }
+
+    private static int getBackRef(Node node, RubyMatchData matchData, RubyRegexp regexp, AbstractTruffleString name,
+            RubyEncoding enc, InlinedConditionProfile lazyProfile, InteropLibrary libInterop) {
+        if (lazyProfile.profile(node, matchData.tRegexResult != null)) {
+            // force the calculation of lazy capture group results before invoking nameToBackrefNumber()
+            forceLazyMatchData(matchData, libInterop);
+        }
+        return nameToBackrefNumber(node, matchData, regexp, name, enc);
+    }
+
+    @TruffleBoundary
+    private static int nameToBackrefNumber(Node node, RubyMatchData matchData, RubyRegexp regexp,
+            AbstractTruffleString name, RubyEncoding enc) {
+        var byteArray = name.getInternalByteArrayUncached(enc.tencoding);
+        try {
+            return regexp.regex.nameToBackrefNumber(
+                    byteArray.getArray(),
+                    byteArray.getOffset(),
+                    byteArray.getEnd(),
+                    matchData.region);
+        } catch (ValueException e) {
+            final RubyContext context = RubyContext.get(node);
+            throw new RaiseException(
+                    context,
+                    context.getCoreExceptions().indexError(
+                            StringUtils.format("undefined group name reference: %s", name.toJavaStringUncached()),
+                            node));
         }
     }
 
@@ -341,7 +369,7 @@ public abstract class MatchDataNodes {
             if (backRefs == 1) {
                 return executeGetIndex(matchData, backRefIndex, NotProvided.INSTANCE);
             } else {
-                final int i = getBackRef(matchData, cachedRegexp, cachedSymbol.tstring, cachedSymbol.encoding,
+                final int i = getBackRef(this, matchData, cachedRegexp, cachedSymbol.tstring, cachedSymbol.encoding,
                         lazyProfile, libInterop);
                 return executeGetIndex(matchData, i, NotProvided.INSTANCE);
             }
@@ -353,7 +381,7 @@ public abstract class MatchDataNodes {
                 @CachedLibrary(limit = "getInteropCacheLimit()") @Shared InteropLibrary libInterop) {
             return executeGetIndex(
                     matchData,
-                    getBackRef(matchData, getRegexp(matchData), symbol.tstring, symbol.encoding, lazyProfile,
+                    getBackRef(this, matchData, getRegexp(matchData), symbol.tstring, symbol.encoding, lazyProfile,
                             libInterop),
                     NotProvided.INSTANCE);
         }
@@ -365,7 +393,7 @@ public abstract class MatchDataNodes {
                 @CachedLibrary(limit = "getInteropCacheLimit()") @Shared InteropLibrary libInterop) {
             return executeGetIndex(
                     matchData,
-                    getBackRef(matchData, getRegexp(matchData), libIndex.getTString(this, index),
+                    getBackRef(this, matchData, getRegexp(matchData), libIndex.getTString(this, index),
                             libIndex.getEncoding(this, index),
                             lazyProfile, libInterop),
                     NotProvided.INSTANCE);
@@ -378,15 +406,8 @@ public abstract class MatchDataNodes {
                         "isNotRubyString(index)",
                         "!isRubyRange(index)" })
         Object getIndexCoerce(RubyMatchData matchData, Object index, NotProvided length,
-                @Cached @Exclusive DispatchNode rangeValuesNode,
-                @Cached ToIntNode toIntNode) {
-            // MRI: rb_range_beg_len in match_aref, for a range-like object
-            final Object range = rangeValuesNode.call(coreLibrary().truffleRangeOperationsModule, "range_values",
-                    index);
-            if (range != nil) {
-                return execute(matchData, range, NotProvided.INSTANCE);
-            }
-            return executeGetIndex(matchData, toIntNode.execute(index), NotProvided.INSTANCE);
+                @Cached DispatchNode callIndexFallback) {
+            return callIndexFallback.call(matchData, "index_fallback", index);
         }
 
         @Specialization(guards = { "wasProvided(length)", "!isInteger(index) || !isInteger(length)" })
@@ -418,18 +439,17 @@ public abstract class MatchDataNodes {
                 @Bind Node node,
                 @Cached @Shared ValuesNode getValuesNode,
                 @Cached RangeNodes.NormalizedStartLengthNode startLengthNode,
-                @Cached @Exclusive InlinedConditionProfile negativeStart) {
+                @Cached @Exclusive InlinedConditionProfile startOutOfBoundsProfile) {
             final Object[] values = getValuesNode.execute(matchData);
             final int[] startLength = startLengthNode.execute(range, values.length);
 
             int start = startLength[0];
-            int length = Math.max(startLength[1], 0); // negative length leads to returning an empty array
-
-            if (negativeStart.profile(node, start < 0)) {
-                return Nil.INSTANCE;
+            if (startOutOfBoundsProfile.profile(node, start < 0 || start > values.length)) {
+                return nil;
             }
 
-            int end = Math.min(start + length, values.length);
+            int length = Math.max(startLength[1], 0); // negative length leads to returning an empty array
+            int end = start + Math.min(length, values.length - start);
             return createArray(node, Arrays.copyOfRange(values, start, end));
         }
 
@@ -459,35 +479,6 @@ public abstract class MatchDataNodes {
                 regexpNode = insert(RegexpNode.create());
             }
             return regexpNode.executeGetRegexp(matchData);
-        }
-
-        private int getBackRef(RubyMatchData matchData, RubyRegexp regexp, AbstractTruffleString name, RubyEncoding enc,
-                InlinedConditionProfile lazyProfile, InteropLibrary libInterop) {
-            if (lazyProfile.profile(this, matchData.tRegexResult != null)) {
-                // force the calculation of lazy capture group results before invoking nameToBackrefNumber()
-                forceLazyMatchData(matchData, libInterop);
-            }
-            return nameToBackrefNumber(matchData, regexp, name, enc);
-        }
-
-        @TruffleBoundary
-        private int nameToBackrefNumber(RubyMatchData matchData, RubyRegexp regexp, AbstractTruffleString name,
-                RubyEncoding enc) {
-            var byteArray = name.getInternalByteArrayUncached(enc.tencoding);
-            try {
-                return regexp.regex.nameToBackrefNumber(
-                        byteArray.getArray(),
-                        byteArray.getOffset(),
-                        byteArray.getEnd(),
-                        matchData.region);
-            } catch (ValueException e) {
-                throw new RaiseException(
-                        getContext(),
-                        coreExceptions().indexError(
-                                StringUtils
-                                        .format("undefined group name reference: %s", name.toJavaStringUncached()),
-                                this));
-            }
         }
 
         @TruffleBoundary
@@ -776,6 +767,7 @@ public abstract class MatchDataNodes {
     @CoreMethod(names = "regexp")
     public abstract static class RegexpNode extends CoreMethodArrayArgumentsNode {
 
+        @NeverDefault
         public static RegexpNode create() {
             return MatchDataNodesFactory.RegexpNodeFactory.create(null);
         }
@@ -851,6 +843,31 @@ public abstract class MatchDataNodes {
         Object getSource(RubyMatchData matchData) {
             assert IsFrozenNodeGen.getUncached().execute(matchData.source) : "MatchData source must be frozen";
             return matchData.source;
+        }
+    }
+
+    @Primitive(name = "match_data_name_to_backref_number")
+    public abstract static class NameToBackrefNumberNode extends PrimitiveArrayArgumentsNode {
+
+        @Specialization
+        static int nameToBackrefNumberSymbol(RubyMatchData matchData, RubySymbol name,
+                @Bind Node node,
+                @Cached @Shared RegexpNode regexpNode,
+                @Cached @Exclusive InlinedConditionProfile lazyProfile,
+                @CachedLibrary(limit = "getInteropCacheLimit()") @Shared InteropLibrary libInterop) {
+            return getBackRef(node, matchData, regexpNode.executeGetRegexp(matchData), name.tstring, name.encoding,
+                    lazyProfile, libInterop);
+        }
+
+        @Specialization(guards = "libName.isRubyString(node, name)", limit = "1")
+        static int nameToBackrefNumberString(RubyMatchData matchData, Object name,
+                @Bind Node node,
+                @Cached RubyStringLibrary libName,
+                @Cached @Shared RegexpNode regexpNode,
+                @Cached @Exclusive InlinedConditionProfile lazyProfile,
+                @CachedLibrary(limit = "getInteropCacheLimit()") @Shared InteropLibrary libInterop) {
+            return getBackRef(node, matchData, regexpNode.executeGetRegexp(matchData), libName.getTString(node, name),
+                    libName.getEncoding(node, name), lazyProfile, libInterop);
         }
     }
 

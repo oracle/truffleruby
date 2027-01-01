@@ -133,21 +133,18 @@ class MatchData
     size = self.size
 
     indexes.each do |elem|
-      if Primitive.is_a?(elem, String) || Primitive.is_a?(elem, Symbol)
+      if Primitive.is_a?(elem, Integer)
         out << self[elem]
-      elsif (range = Truffle::RangeOperations.range_values(elem))
+      elsif Primitive.is_a?(elem, String) || Primitive.is_a?(elem, Symbol)
+        out << self[elem]
+      elsif (range = Primitive.is_a?(elem, Range) ? elem : Truffle::RangeOperations.range_values(elem))
         start, length = Primitive.range_normalized_start_length(range, size)
         finish = start + length - 1
 
-        raise RangeError, "#{elem} out of range" if start < 0
+        raise RangeError, "#{elem.inspect} out of range" if start < 0
         next if finish < start # ignore empty ranges
 
-        finish_in_bounds = [finish, size - 1].min
-        start.upto(finish_in_bounds) do |index|
-          out << self[index]
-        end
-
-        (finish_in_bounds + 1).upto(finish) { out << nil }
+        start.upto(finish) { |index| out << self[index] }
       else
         index = Primitive.rb_num2int(elem)
         if index >= size || index < -size
@@ -180,14 +177,18 @@ class MatchData
 
   private
 
+  def index_fallback(index)
+    if !Primitive.is_a?(index, Integer) && (range = Truffle::RangeOperations.range_values(index))
+      self[range]
+    else
+      self[Primitive.rb_num2int(index)]
+    end
+  end
+
+  # MRI: match_backref_number
   def backref_from_arg(index)
     if Primitive.is_a?(index, String) || Primitive.is_a?(index, Symbol)
-      names_to_backref = Hash[Primitive.regexp_names(self.regexp)]
-      array = names_to_backref[index.to_sym]
-
-      raise IndexError, "undefined group name reference: #{index}" unless array
-
-      return array.last
+      return Primitive.match_data_name_to_backref_number(self, index)
     end
 
     Primitive.convert_with_to_int(index)

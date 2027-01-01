@@ -154,6 +154,20 @@ describe "Integer#[]" do
           }.should.raise(ArgumentError, /The beginless range for Integer#\[\] results in infinity/)
         end
       end
+
+      it "raises a TypeError when passed a Range and a second argument" do
+        -> { 0b1110[1..2, 3] }.should.raise(TypeError, "no implicit conversion of Range into Integer")
+      end
+    end
+
+    context "when Range-like object passed" do
+      it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
+        range = mock("range-like")
+        range.should_receive(:begin).and_return(1)
+        range.should_receive(:end).and_return(2)
+        range.should_receive(:exclude_end?).and_return(false)
+        0b1110[range].should == 0b11
+      end
     end
   end
 
@@ -184,15 +198,5 @@ describe "Integer#[]" do
       obj.should_receive(:to_int).and_return("asdf")
       -> { @bignum[obj] }.should.raise(TypeError)
     end
-  end
-end
-
-describe "Integer#[] with an object that is not a Range" do
-  it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
-    range = mock("range-like")
-    range.should_receive(:begin).and_return(1)
-    range.should_receive(:end).and_return(2)
-    range.should_receive(:exclude_end?).and_return(false)
-    0b1110[range].should == 0b11
   end
 end

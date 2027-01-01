@@ -51,6 +51,13 @@ describe 'Kernel#caller' do
     -> { caller(0, -1) }.should.raise(ArgumentError, "negative size (-1)")
   end
 
+  it "raises a RangeError when start or length is too big" do
+    -> { caller(bignum_value) }.should.raise(RangeError, /\Abignum too big to convert into [`']long( long)?'\z/)
+    -> { caller(-bignum_value) }.should.raise(RangeError, /\Abignum too big to convert into [`']long( long)?'\z/)
+    -> { caller(0, bignum_value) }.should.raise(RangeError, /\Abignum too big to convert into [`']long( long)?'\z/)
+    -> { caller(0, -bignum_value) }.should.raise(RangeError, /\Abignum too big to convert into [`']long( long)?'\z/)
+  end
+
   it "can be called with `nil` length" do
     caller(0, nil).should == caller(0)
   end
@@ -77,18 +84,57 @@ describe 'Kernel#caller' do
     locations1 = caller(0)
     locations2 = caller(2..-1)
     locations3 = caller(2..-2)
+    locations4 = caller(2...-1)
+    locations5 = caller(2...-2)
     locations1[2..-1].should == locations2
     locations1[2..-2].should == locations3
+    locations1[2...-1].should == locations4
+    locations1[2...-2].should == locations5
+  end
+
+  it "returns [] when a negative range end is out of bounds" do
+    caller(0..-100).should == []
+    caller(2..-100).should == []
+  end
+
+  it "can be called with a range whose begin is negative" do
+    locations = caller(0)
+    caller(-2..-1).should == locations[-2..-1]
+    caller(-2..).should == locations[-2..]
+  end
+
+  context "with a Range-like object" do
+    it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
+      range = mock("range-like")
+      range.should_receive(:begin).and_return(0)
+      range.should_receive(:end).and_return(0)
+      range.should_receive(:exclude_end?).and_return(false)
+      caller(range).size.should == 1
+    end
   end
 
   it "must return nil if omitting more locations than available" do
     caller(100).should == nil
+    caller(2**31 - 1).should == nil
+    caller(fixnum_max).should == nil
     caller(100..-1).should == nil
+    caller(-100..-1).should == nil
+    caller(-100..).should == nil
   end
 
   it "must return [] if omitting exactly the number of locations available" do
     omit = caller(0).length
     caller(omit).should == []
+  end
+
+  it "returns [] when length is 0 even if omitting more locations than available" do
+    caller(0, 0).should == []
+    caller(100, 0).should == []
+    caller(fixnum_max, 0).should == []
+  end
+
+  it "returns all available locations when length is larger than the stack depth" do
+    caller(0, fixnum_max).should == caller(0)
   end
 
   it "must return the same locations when called with 1..-1 and when called with no arguments" do
@@ -140,15 +186,5 @@ end
 describe "Kernel.caller" do
   it "is a public method" do
     Kernel.public_methods(false).should.include?(:caller)
-  end
-end
-
-describe "Kernel#caller with an object that is not a Range" do
-  it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
-    range = mock("range-like")
-    range.should_receive(:begin).and_return(0)
-    range.should_receive(:end).and_return(0)
-    range.should_receive(:exclude_end?).and_return(false)
-    caller(range).size.should == 1
   end
 end

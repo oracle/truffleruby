@@ -23,6 +23,8 @@ describe "MatchData#values_at" do
 
     it "fills with nil values for range elements larger than the captured values number" do
       /(.)(.)(\d+)(\d)/.match("THX1138: The Movie").values_at(0..5).should == ["HX1138", "H", "X", "113", "8", nil]
+      /(.)(.)(\d+)(\d)/.match("THX1138: The Movie").values_at(5..6).should == [nil, nil]
+      /(.)(.)(\d+)(\d)/.match("THX1138: The Movie").values_at(6..7).should == [nil, nil]
     end
 
     it "raises RangeError if any element of the range is negative and out of range" do
@@ -31,6 +33,8 @@ describe "MatchData#values_at" do
 
     it "supports endless Range" do
       /(.)(.)(\d+)(\d)/.match("THX1138: The Movie").values_at(0..).should == ["HX1138", "H", "X", "113", "8"]
+      /(.)(.)(\d+)(\d)/.match("THX1138: The Movie").values_at(-2..).should == ["113", "8"]
+      /(.)(.)(\d+)(\d)/.match("THX1138: The Movie").values_at(-2...).should == ["113", "8"]
     end
 
     it "supports beginningless Range" do
@@ -39,6 +43,25 @@ describe "MatchData#values_at" do
 
     it "returns an empty Array when Range is empty" do
       /(.)(.)(\d+)(\d)/.match("THX1138: The Movie").values_at(2..0).should == []
+    end
+  end
+
+  context "when passed a Range-like object" do
+    it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
+      range = mock("range-like")
+      range.should_receive(:begin).and_return(1)
+      range.should_receive(:end).and_return(2)
+      range.should_receive(:exclude_end?).and_return(false)
+      /(a)(b)(c)/.match("abc").values_at(range).should == ["a", "b"]
+    end
+
+    it "uses #inspect of the object in the RangeError message when out of range" do
+      range = mock("range-like")
+      range.should_receive(:begin).and_return(-5)
+      range.should_receive(:end).and_return(2)
+      range.should_receive(:exclude_end?).and_return(false)
+      range.should_receive(:inspect).and_return("<range-like>")
+      -> { /(a)(b)(c)/.match("abc").values_at(range) }.should.raise(RangeError, "<range-like> out of range")
     end
   end
 
@@ -72,15 +95,5 @@ describe "MatchData#values_at" do
     -> {
       /(.)(.)(\d+)(\d)/.match("THX1138: The Movie").values_at(Object.new)
     }.should.raise(TypeError, "no implicit conversion of Object into Integer")
-  end
-end
-
-describe "MatchData#values_at with an object that is not a Range" do
-  it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
-    range = mock("range-like")
-    range.should_receive(:begin).and_return(1)
-    range.should_receive(:end).and_return(2)
-    range.should_receive(:exclude_end?).and_return(false)
-    /(a)(b)(c)/.match("abc").values_at(range).should == ["a", "b"]
   end
 end

@@ -52,10 +52,19 @@ describe "MatchData#[]" do
     /(.)(.)(\d+)(\d)/.match("THX1138.")[3..10].should == %w|113 8|
     /(.)(.)(\d+)(\d)/.match("THX1138.")[-30..2].should == nil
     /(.)(.)(\d+)(\d)/.match("THX1138.")[3..1].should == []
+    /(.)(.)(\d+)(\d)/.match("THX1138.")[5..7].should == []
+    /(.)(.)(\d+)(\d)/.match("THX1138.")[5..1].should == []
+    /(.)(.)(\d+)(\d)/.match("THX1138.")[6..7].should == nil
+    /(.)(.)(\d+)(\d)/.match("THX1138.")[6..1].should == nil
   end
 
   it "supports endless ranges [start..]" do
     /(.)(.)(\d+)(\d)/.match("THX1138.")[3..].should == %w|113 8|
+    /(.)(.)(\d+)(\d)/.match("THX1138.")[-2..].should == %w|113 8|
+    /(.)(.)(\d+)(\d)/.match("THX1138.")[-2...].should == %w|113 8|
+    /(.)(.)(\d+)(\d)/.match("THX1138.")[5..].should == []
+    /(.)(.)(\d+)(\d)/.match("THX1138.")[6..].should == nil
+    /(.)(.)(\d+)(\d)/.match("THX1138.")[-30..].should == nil
   end
 
   it "supports beginningless ranges [..end]" do
@@ -136,7 +145,7 @@ describe "MatchData#[Symbol]" do
   end
 end
 
-describe "MatchData#[] with an object that is not a Range" do
+describe "MatchData#[] with a Range-like object" do
   it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
     range = mock("range-like")
     range.should_receive(:begin).and_return(1)

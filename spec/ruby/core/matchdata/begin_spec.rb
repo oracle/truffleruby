@@ -71,14 +71,35 @@ describe "MatchData#begin" do
       end
     end
 
-    it "returns the character offset for the farthest match when multiple named captures use the same name" do
-      match_data = /(?<a>.)(.)(?<a>\d+)(\d)/.match("THX1138.")
-      match_data.begin("a").should == 3
+    it "returns nil when the named capture does not match" do
+      /(?<a>x)?/.match("z").begin("a").should == nil
+    end
+
+    context "when multiple named captures use the same name" do
+      it "returns the character offset for the last match" do
+        match_data = /(?<a>.)(.)(?<a>\d+)(\d)/.match("THX1138.")
+        match_data.begin("a").should == 3
+      end
+
+      it "returns the character offset for the last matched capture when a later group doesn't match" do
+        match_data = /(?<a>x)|(?<a>y)/.match("x")
+        match_data.begin("a").should == 0
+      end
+
+      it "returns nil when none of the groups match" do
+        /(?<a>x)?|(?<a>y)?/.match("z").begin("a").should == nil
+      end
     end
 
     it "returns the character offset for multi-byte names" do
       match_data = /(?<æ>.)(.)(?<b>\d+)(\d)/.match("THX1138.")
       match_data.begin("æ").should == 1
+    end
+
+    it "returns the character offset for non-UTF-8 multi-byte names" do
+      name = "\u3042".encode(Encoding::EUC_JP)
+      match_data = /.(?<#{name}>.)/.match("ab")
+      match_data.begin(name).should == 1
     end
 
     it "raises IndexError if there is no group with the provided name" do
@@ -87,6 +108,15 @@ describe "MatchData#begin" do
       -> {
         match_data.begin("y")
       }.should.raise(IndexError, "undefined group name reference: y")
+    end
+
+    it "raises IndexError if no group has the given name, even when the argument has an invalid byte sequence" do
+      match_data = /(?<f>foo)/.match("foo")
+      name = "\xFF".b.force_encoding(Encoding::UTF_8)
+
+      -> {
+        match_data.begin(name)
+      }.should.raise(IndexError, /\Aundefined group name reference: /)
     end
   end
 
@@ -111,14 +141,35 @@ describe "MatchData#begin" do
       end
     end
 
-    it "returns the character offset for the farthest match when multiple named captures use the same name" do
-      match_data = /(?<a>.)(.)(?<a>\d+)(\d)/.match("THX1138.")
-      match_data.begin(:a).should == 3
+    it "returns nil when the named capture does not match" do
+      /(?<a>x)?/.match("z").begin(:a).should == nil
+    end
+
+    context "when multiple named captures use the same name" do
+      it "returns the character offset for the last match" do
+        match_data = /(?<a>.)(.)(?<a>\d+)(\d)/.match("THX1138.")
+        match_data.begin(:a).should == 3
+      end
+
+      it "returns the character offset for the last matched capture when a later group doesn't match" do
+        match_data = /(?<a>x)|(?<a>y)/.match("x")
+        match_data.begin(:a).should == 0
+      end
+
+      it "returns nil when none of the groups match" do
+        /(?<a>x)?|(?<a>y)?/.match("z").begin(:a).should == nil
+      end
     end
 
     it "returns the character offset for multi-byte names" do
       match_data = /(?<æ>.)(.)(?<b>\d+)(\d)/.match("THX1138.")
       match_data.begin(:æ).should == 1
+    end
+
+    it "returns the character offset for non-UTF-8 multi-byte names" do
+      name = "\u3042".encode(Encoding::EUC_JP)
+      match_data = /.(?<#{name}>.)/.match("ab")
+      match_data.begin(name.to_sym).should == 1
     end
 
     it "raises IndexError if there is no group with the provided name" do

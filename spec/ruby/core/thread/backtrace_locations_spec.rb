@@ -40,6 +40,13 @@ describe "Thread#backtrace_locations" do
     -> { Thread.current.backtrace_locations(0, -1) }.should.raise(ArgumentError, "negative size (-1)")
   end
 
+  it "raises a RangeError when start or length is too big" do
+    -> { Thread.current.backtrace_locations(bignum_value) }.should.raise(RangeError, /\Abignum too big to convert into [`']long( long)?'\z/)
+    -> { Thread.current.backtrace_locations(-bignum_value) }.should.raise(RangeError, /\Abignum too big to convert into [`']long( long)?'\z/)
+    -> { Thread.current.backtrace_locations(0, bignum_value) }.should.raise(RangeError, /\Abignum too big to convert into [`']long( long)?'\z/)
+    -> { Thread.current.backtrace_locations(0, -bignum_value) }.should.raise(RangeError, /\Abignum too big to convert into [`']long( long)?'\z/)
+  end
+
   it "can be called with `nil` length" do
     Thread.current.backtrace_locations(0, nil).map(&:to_s).should == Thread.current.backtrace_locations(0).map(&:to_s)
   end
@@ -53,6 +60,18 @@ describe "Thread#backtrace_locations" do
   it "can be called with a range whose end is negative" do
     Thread.current.backtrace_locations(2..-1).map(&:to_s).should == Thread.current.backtrace_locations[2..-1].map(&:to_s)
     Thread.current.backtrace_locations(2..-2).map(&:to_s).should == Thread.current.backtrace_locations[2..-2].map(&:to_s)
+    Thread.current.backtrace_locations(2...-1).map(&:to_s).should == Thread.current.backtrace_locations[2...-1].map(&:to_s)
+    Thread.current.backtrace_locations(2...-2).map(&:to_s).should == Thread.current.backtrace_locations[2...-2].map(&:to_s)
+  end
+
+  it "returns [] when a negative range end is out of bounds" do
+    Thread.current.backtrace_locations(0..-100).should == []
+    Thread.current.backtrace_locations(2..-100).should == []
+  end
+
+  it "can be called with a range whose begin is negative" do
+    Thread.current.backtrace_locations(-2..-1).map(&:to_s).should == Thread.current.backtrace_locations[-2..-1].map(&:to_s)
+    Thread.current.backtrace_locations(-2..).map(&:to_s).should == Thread.current.backtrace_locations[-2..].map(&:to_s)
   end
 
   it "can be called with an endless range" do
@@ -67,14 +86,38 @@ describe "Thread#backtrace_locations" do
     locations2.map(&:to_s)[eval("(2..)")].should == locations1[(..5)].map(&:to_s)[eval("(2..)")]
   end
 
+  context "with a Range-like object" do
+    it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
+      range = mock("range-like")
+      range.should_receive(:begin).and_return(0)
+      range.should_receive(:end).and_return(0)
+      range.should_receive(:exclude_end?).and_return(false)
+      Thread.current.backtrace_locations(range).size.should == 1
+    end
+  end
+
   it "returns nil if omitting more locations than available" do
     Thread.current.backtrace_locations(100).should == nil
+    Thread.current.backtrace_locations(2**31 - 1).should == nil
+    Thread.current.backtrace_locations(fixnum_max).should == nil
     Thread.current.backtrace_locations(100..-1).should == nil
+    Thread.current.backtrace_locations(-100..-1).should == nil
+    Thread.current.backtrace_locations(-100..).should == nil
   end
 
   it "returns [] if omitting exactly the number of locations available" do
     omit = Thread.current.backtrace_locations.length
     Thread.current.backtrace_locations(omit).should == []
+  end
+
+  it "returns [] when length is 0 even if omitting more locations than available" do
+    Thread.current.backtrace_locations(0, 0).should == []
+    Thread.current.backtrace_locations(100, 0).should == []
+    Thread.current.backtrace_locations(fixnum_max, 0).should == []
+  end
+
+  it "returns all available locations when length is larger than the stack depth" do
+    Thread.current.backtrace_locations(0, fixnum_max).map(&:to_s).should == Thread.current.backtrace_locations(0).map(&:to_s)
   end
 
   it "without argument is the same as showing all locations with 0..-1" do
@@ -92,15 +135,5 @@ describe "Thread#backtrace_locations" do
   it "coerces the arguments to integers" do
     Thread.current.backtrace_locations(1.1, 1.1).map(&:to_s).should == Thread.current.backtrace_locations(1, 1).map(&:to_s)
     Thread.current.backtrace_locations(1.1..1.1).map(&:to_s).should == Thread.current.backtrace_locations(1..1).map(&:to_s)
-  end
-end
-
-describe "Thread#backtrace_locations with an object that is not a Range" do
-  it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
-    range = mock("range-like")
-    range.should_receive(:begin).and_return(0)
-    range.should_receive(:end).and_return(0)
-    range.should_receive(:exclude_end?).and_return(false)
-    Thread.current.backtrace_locations(range).size.should == 1
   end
 end

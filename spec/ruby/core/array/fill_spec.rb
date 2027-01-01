@@ -237,10 +237,10 @@ describe "Array#fill with (filler, index, length)" do
   end
 
   it "raises a TypeError if the index is not numeric" do
-    -> { [].fill 'a', true }.should.raise(TypeError)
+    -> { [].fill 'a', true }.should.raise(TypeError, "no implicit conversion of true into Integer")
 
     obj = mock('nonnumeric')
-    -> { [].fill('a', obj) }.should.raise(TypeError)
+    -> { [].fill('a', obj) }.should.raise(TypeError, "no implicit conversion of MockObject into Integer")
   end
 
   it "raises a TypeError when the length is not numeric" do
@@ -254,7 +254,7 @@ describe "Array#fill with (filler, index, length)" do
       error_types = [RangeError, ArgumentError]
       arr = [1, 2, 3]
       -> { arr.fill(10, 1, max_length) }.should.raise { |err| error_types.should.include?(err.class) }
-      -> { arr.fill(10, 1, bignum_value) }.should.raise(RangeError)
+      -> { arr.fill(10, 1, bignum_value) }.should.raise(RangeError, /\Abignum too big to convert into [`']long( long)?'\z/)
     end
   end
 end
@@ -284,7 +284,7 @@ describe "Array#fill with (filler, range)" do
   end
 
   it "raises a TypeError with range and length argument" do
-    -> { [].fill('x', 0 .. 2, 5) }.should.raise(TypeError)
+    -> { [].fill('x', 0 .. 2, 5) }.should.raise(TypeError, "no implicit conversion of Range into Integer")
   end
 
   it "replaces elements between the (-m)th to the last and the (n+1)th from the first if given an range m..n where m < 0 and n >= 0" do
@@ -336,13 +336,13 @@ describe "Array#fill with (filler, range)" do
   end
 
   it "raises an exception if some of the given range lies before the first of the array" do
-    -> { [1, 2, 3].fill('x', -5..-3) }.should.raise(RangeError)
-    -> { [1, 2, 3].fill('x', -5...-3) }.should.raise(RangeError)
-    -> { [1, 2, 3].fill('x', -5..-4) }.should.raise(RangeError)
+    -> { [1, 2, 3].fill('x', -5..-3) }.should.raise(RangeError, "-5..-3 out of range")
+    -> { [1, 2, 3].fill('x', -5...-3) }.should.raise(RangeError, "-5...-3 out of range")
+    -> { [1, 2, 3].fill('x', -5..-4) }.should.raise(RangeError, "-5..-4 out of range")
 
-    -> { [1, 2, 3].fill(-5..-3, &@never_passed) }.should.raise(RangeError)
-    -> { [1, 2, 3].fill(-5...-3, &@never_passed) }.should.raise(RangeError)
-    -> { [1, 2, 3].fill(-5..-4, &@never_passed) }.should.raise(RangeError)
+    -> { [1, 2, 3].fill(-5..-3, &@never_passed) }.should.raise(RangeError, "-5..-3 out of range")
+    -> { [1, 2, 3].fill(-5...-3, &@never_passed) }.should.raise(RangeError, "-5...-3 out of range")
+    -> { [1, 2, 3].fill(-5..-4, &@never_passed) }.should.raise(RangeError, "-5..-4 out of range")
   end
 
   it "tries to convert the start and end of the passed range to Integers using #to_int" do
@@ -357,14 +357,18 @@ describe "Array#fill with (filler, range)" do
   it "raises a TypeError if the start or end of the passed range is not numeric" do
     obj = mock('nonnumeric')
     def obj.<=>(rhs); rhs == self ? 0 : nil end
-    -> { [].fill('a', obj..obj) }.should.raise(TypeError)
+    -> { [].fill('a', obj..obj) }.should.raise(TypeError, "no implicit conversion of MockObject into Integer")
   end
 
   it "works with endless ranges" do
     [1, 2, 3, 4].fill('x', eval("(1..)")).should == [1, 'x', 'x', 'x']
     [1, 2, 3, 4].fill('x', eval("(3...)")).should == [1, 2, 3, 'x']
+    [1, 2, 3, 4].fill('x', -2..).should == [1, 2, 'x', 'x']
+    [1, 2, 3, 4].fill('x', -2...).should == [1, 2, 'x', 'x']
     [1, 2, 3, 4].fill(eval("(1..)")) { |x| x + 2 }.should == [1, 3, 4, 5]
     [1, 2, 3, 4].fill(eval("(3...)")) { |x| x + 2 }.should == [1, 2, 3, 5]
+    [1, 2, 3, 4].fill(-2..) { |x| x + 2 }.should == [1, 2, 4, 5]
+    [1, 2, 3, 4].fill(-2...) { |x| x + 2 }.should == [1, 2, 4, 5]
   end
 
   it "works with beginless ranges" do
@@ -373,12 +377,29 @@ describe "Array#fill with (filler, range)" do
   end
 end
 
-describe "Array#fill with an object that is not a Range" do
+describe "Array#fill with (filler, Range-like object)" do
   it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
     range = mock("range-like")
     range.should_receive(:begin).and_return(1)
     range.should_receive(:end).and_return(2)
     range.should_receive(:exclude_end?).and_return(false)
     [1, 2, 3, 4].fill(0, range).should == [1, 0, 0, 4]
+  end
+
+  it "replaces all elements in range with the value of block" do
+    range = mock("range-like")
+    range.should_receive(:begin).and_return(1)
+    range.should_receive(:end).and_return(2)
+    range.should_receive(:exclude_end?).and_return(false)
+    [1, 2, 3, 4].fill(range) { |i| i * 10 }.should == [1, 10, 20, 4]
+  end
+
+  it "uses #inspect of the object in the RangeError message when out of range" do
+    range = mock("range-like")
+    range.should_receive(:begin).and_return(-5)
+    range.should_receive(:end).and_return(-3)
+    range.should_receive(:exclude_end?).and_return(false)
+    range.should_receive(:inspect).and_return("<range-like>")
+    -> { [1, 2, 3].fill('x', range) }.should.raise(RangeError, "<range-like> out of range")
   end
 end

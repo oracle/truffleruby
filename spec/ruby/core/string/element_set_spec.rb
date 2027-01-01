@@ -197,6 +197,10 @@ describe "String#[]= with String index" do
     rep = "が".encode Encoding::EUC_JP
     -> { str["れ"] = rep }.should.raise(Encoding::CompatibilityError)
   end
+
+  it "raises a TypeError when given a second argument" do
+    -> { "abc"["a", 1] = "x" }.should.raise(TypeError, "no implicit conversion of String into Integer")
+  end
 end
 
 describe "String#[]= with a Regexp index" do
@@ -277,6 +281,68 @@ describe "String#[]= with a Regexp index" do
         -> { str2[/a (b) (Z)?/,  2] = "d" }.should.raise(IndexError)
         str2.should == str1
       end
+    end
+
+    it "replaces the named capture when the second argument is a String" do
+      str = "abc"
+      str[/a(?<g>b)c/, "g"] = "x"
+      str.should == "axc"
+    end
+
+    it "replaces the named capture when the second argument is a Symbol" do
+      str = "abc"
+      str[/a(?<g>b)c/, :g] = "x"
+      str.should == "axc"
+    end
+
+    it "replaces the last matched capture for duplicate group names" do
+      str = "abc"
+      str[/(?<g>a)(?<g>b)/, "g"] = "x"
+      str.should == "axc"
+
+      str = "ab"
+      str[/(?<g>a)|(?<g>z)/, "g"] = "x"
+      str.should == "xb"
+
+      str = "abc"
+      str[/(?<g>a(?<g>b))/, "g"] = "x"
+      str.should == "axc"
+    end
+
+    it "replaces the named capture for non-UTF-8 multi-byte group names" do
+      name = "\u3042".encode(Encoding::EUC_JP)
+      re = /a(?<#{name}>b)c/
+
+      str = "abc"
+      str[re, name] = "x"
+      str.should == "axc"
+
+      str = "abc"
+      str[re, name.to_sym] = "x"
+      str.should == "axc"
+    end
+
+    it "raises an IndexError if there is no capture for the given name" do
+      -> { "abc"[/(?<g>a)/, "non"] = "x" }.should.raise(IndexError, "undefined group name reference: non")
+      -> { "abc"[/(?<g>a)/, :non] = "x" }.should.raise(IndexError, "undefined group name reference: non")
+      -> { "abc"[/(?<g>a)/, ""] = "x" }.should.raise(IndexError, "undefined group name reference: ")
+    end
+
+    it "raises an IndexError if there is no capture for the given name, even when the argument has an invalid byte sequence" do
+      name = "\xFF".b.force_encoding(Encoding::UTF_8)
+      -> { "abc"[/(?<g>a)/, name] = "x" }.should.raise(IndexError, /\Aundefined group name reference: /)
+    end
+
+    it "raises an IndexError when the optional named capture does not match" do
+      str = "a b c"
+      -> { str[/a (?<b>b) (?<opt>Z)?/, "opt"] = "d" }.should.raise(IndexError, "regexp group 2 not matched")
+      str.should == "a b c"
+    end
+
+    it "checks the match before resolving the capture index or name" do
+      ref = mock("ref")
+      -> { "abc"[/def/, ref] = "x" }.should.raise(IndexError, "regexp not matched")
+      -> { "abc"[/(?<g>z)/, "non"] = "x" }.should.raise(IndexError, "regexp not matched")
     end
   end
 
@@ -430,6 +496,63 @@ describe "String#[]= with a Range index" do
     str = "あれ"
     rep = "が".encode Encoding::EUC_JP
     -> { str[0..1] = rep }.should.raise(Encoding::CompatibilityError)
+  end
+
+  it "raises a TypeError when given a second argument" do
+    -> { "abc"[0..1, 1] = "x" }.should.raise(TypeError, "no implicit conversion of Range into Integer")
+  end
+
+  it "supports endless Range" do
+    str = "hello"
+    str[2..] = "x"
+    str.should == "hex"
+
+    str = "hello"
+    str[-2..] = "x"
+    str.should == "helx"
+
+    str = "hello"
+    str[-2...] = "x"
+    str.should == "helx"
+  end
+end
+
+describe "String#[]= with a Range-like object" do
+  it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
+    range = mock("range-like")
+    range.should_receive(:begin).and_return(1)
+    range.should_receive(:end).and_return(2)
+    range.should_receive(:exclude_end?).and_return(false)
+    s = "abcd"
+    s[range] = "X"
+    s.should == "aXd"
+  end
+
+  it "returns the replacement string" do
+    range = mock("range-like")
+    range.should_receive(:begin).and_return(1)
+    range.should_receive(:end).and_return(2)
+    range.should_receive(:exclude_end?).and_return(false)
+    s = "abcd"
+    s.[]=(range, "X").should == "X"
+    s.should == "aXd"
+  end
+
+  it "uses #inspect of the object in the RangeError message when out of range" do
+    range = mock("range-like")
+    range.should_receive(:begin).and_return(-5)
+    range.should_receive(:end).and_return(-3)
+    range.should_receive(:exclude_end?).and_return(false)
+    range.should_receive(:inspect).and_return("<range-like>")
+    -> { "abc"[range] = "X" }.should.raise(RangeError, "<range-like> out of range")
+  end
+
+  it "raises a TypeError when given a second argument" do
+    range = mock("range-like")
+    range.should_not_receive(:begin)
+    range.should_not_receive(:end)
+    range.should_not_receive(:exclude_end?)
+    -> { "abcd"[range, nil] = "X" }.should.raise(TypeError, "no implicit conversion of MockObject into Integer")
   end
 end
 
@@ -585,17 +708,5 @@ describe "String#[]= with Integer index, count" do
     str = "あれ"
     rep = "が".encode Encoding::EUC_JP
     -> { str[0, 1] = rep }.should.raise(Encoding::CompatibilityError)
-  end
-end
-
-describe "String#[]= with an object that is not a Range" do
-  it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
-    range = mock("range-like")
-    range.should_receive(:begin).and_return(1)
-    range.should_receive(:end).and_return(2)
-    range.should_receive(:exclude_end?).and_return(false)
-    s = +"abcd"
-    s[range] = "X"
-    s.should == "aXd"
   end
 end

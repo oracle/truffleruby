@@ -216,35 +216,64 @@ module Truffle
       line
     end
 
-    # Will throw an exception if the arguments are invalid, and potentially convert a range to [omit, length] format.
+    # Will throw an exception if the arguments are invalid, and potentially convert a range-like object to a Range.
     def self.normalize_backtrace_args(omit, length)
-      if Primitive.undefined?(length) && (range = Truffle::RangeOperations.range_values(omit))
-        if Primitive.nil? range.begin
-          omit = 0
-        else
-          omit = Primitive.convert_with_to_int(range.begin)
-        end
-        unless Primitive.nil? range.end
-          end_index = Primitive.convert_with_to_int(range.end)
-          if end_index < 0
-            length = end_index
-          else
-            end_index += (range.exclude_end? ? 0 : 1)
-            length = omit > end_index ? 0 : end_index - omit
-          end
-        end
-      else
-        omit = Primitive.convert_with_to_int(omit)
-        length = undefined if Primitive.nil?(length)
-        length = Primitive.convert_with_to_int(length) unless Primitive.undefined?(length)
-        if Primitive.is_a?(omit, Integer) && omit < 0
-          raise ArgumentError, "negative level (#{omit})"
-        end
-        if Primitive.is_a?(length, Integer) && length < 0
-          raise ArgumentError, "negative size (#{length})"
-        end
+      if Primitive.undefined?(length) && !Primitive.is_a?(omit, Integer) &&
+          (range = Primitive.is_a?(omit, Range) ? omit : Truffle::RangeOperations.range_values(omit))
+        return normalize_backtrace_range(range)
       end
+
+      omit = Primitive.rb_num2long(omit)
+      length = undefined if Primitive.nil?(length)
+      length = Primitive.rb_num2long(length) unless Primitive.undefined?(length)
+
+      if omit < 0
+        raise ArgumentError, "negative level (#{omit})"
+      end
+
+      if !Primitive.undefined?(length) && length < 0
+        raise ArgumentError, "negative size (#{length})"
+      end
+
       [omit, length]
     end
+
+    # Optimization: normalizing a Range normally requires the full stack size up front,
+    # forcing an unbounded stack walk. To avoid that for common non-negative ranges,
+    # converts them to [omit, length] so callers can stop after `omit + length` frames.
+    #
+    # Falls back to [range, undefined] when the full stack size is genuinely needed:
+    # - negative bounds (resolved relative to the end of the stack)
+    # - reversed or empty ranges (must return nil if begin > stack size, whereas
+    #   (omit, 0) always returns [])
+    def self.normalize_backtrace_range(range)
+      raw_begin = range.begin
+      raw_end = range.end
+      b = Primitive.nil?(raw_begin) ? 0 : Primitive.rb_num2long(raw_begin)
+
+      if Primitive.nil?(raw_end)
+        return [b, undefined] if b >= 0
+        e = nil
+      else
+        e = Primitive.rb_num2long(raw_end)
+        if b >= 0 && e >= 0
+          len = e - b
+          len += 1 unless range.exclude_end?
+          if len > 0
+            len = undefined unless Primitive.integer_fits_into_long?(len)
+            return [b, len]
+          end
+        end
+      end
+
+      # Rebuild the Range only if an endpoint was coerced, to avoid calling #to_int a second time.
+      unless (Primitive.nil?(raw_begin) || Primitive.is_a?(raw_begin, Integer)) &&
+          (Primitive.nil?(raw_end) || Primitive.is_a?(raw_end, Integer))
+        range = Primitive.range_initialize(Range.allocate, b, e, range.exclude_end?)
+      end
+
+      [range, undefined]
+    end
+    private_class_method :normalize_backtrace_range
   end
 end

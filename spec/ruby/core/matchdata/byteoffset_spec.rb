@@ -32,7 +32,35 @@ describe "MatchData#byteoffset" do
     m = /(?<x>q..)?/.match("foobarbaz")
 
     m.byteoffset("x").should == [nil, nil]
+    m.byteoffset(:x).should == [nil, nil]
     m.byteoffset(1).should == [nil, nil]
+  end
+
+  context "when multiple named captures use the same name" do
+    it "returns the byte-based offset for the last match" do
+      m = /(?<a>.)(.)(?<a>\d+)(\d)/.match("THX1138.")
+      m.byteoffset("a").should == [3, 6]
+      m.byteoffset(:a).should == [3, 6]
+    end
+
+    it "returns the byte-based offset for the last matched capture when a later group doesn't match" do
+      m = /(?<a>x)|(?<a>y)/.match("x")
+      m.byteoffset("a").should == [0, 1]
+      m.byteoffset(:a).should == [0, 1]
+    end
+
+    it "returns [nil, nil] when none of the groups match" do
+      m = /(?<a>x)?|(?<a>y)?/.match("z")
+      m.byteoffset("a").should == [nil, nil]
+      m.byteoffset(:a).should == [nil, nil]
+    end
+  end
+
+  it "returns the byte-based offset for non-UTF-8 multi-byte names" do
+    name = "\u3042".encode(Encoding::EUC_JP)
+    m = /.(?<#{name}>.)/.match("ab")
+    m.byteoffset(name).should == [1, 2]
+    m.byteoffset(name.to_sym).should == [1, 2]
   end
 
   it "returns correct beginning and ending byte-based offset for multi-byte strings" do
@@ -69,6 +97,15 @@ describe "MatchData#byteoffset" do
     -> {
       m.byteoffset(:y)
     }.should.raise(IndexError, "undefined group name reference: y")
+  end
+
+  it "raises IndexError if no group has the given name, even when the argument has an invalid byte sequence" do
+    m = /(?<f>foo)/.match("foo")
+    name = "\xFF".b.force_encoding(Encoding::UTF_8)
+
+    -> {
+      m.byteoffset(name)
+    }.should.raise(IndexError, /\Aundefined group name reference: /)
   end
 
   it "raises IndexError if index is out of bounds" do

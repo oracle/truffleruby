@@ -299,16 +299,8 @@ public abstract class ArrayNodes {
                         "!isArithmeticSequence(index, isANode)" })
         Object indexFallback(RubyArray array, Object index, NotProvided length,
                 @Cached @Shared IsANode isANode,
-                @Cached @Exclusive DispatchNode rangeValuesNode,
-                @Cached @Exclusive DispatchNode indexRangeNode,
-                @Cached AtNode accessWithIndexConversion) {
-            // MRI: rb_range_beg_len in rb_ary_aref1, for a range-like object
-            final Object range = rangeValuesNode.call(coreLibrary().truffleRangeOperationsModule, "range_values",
-                    index);
-            if (range != nil) {
-                return indexRangeNode.call(array, "[]", range);
-            }
-            return accessWithIndexConversion.executeAt(array, index);
+                @Cached @Exclusive DispatchNode callIndexFallback) {
+            return callIndexFallback.call(array, "index_fallback", index);
         }
 
         @Specialization
@@ -348,8 +340,6 @@ public abstract class ArrayNodes {
             return ArrayNodesFactory.SetIndexNodeFactory.create(null);
         }
 
-        abstract Object executeIntIndex(RubyArray array, int index, Object value, NotProvided unused);
-
         abstract Object executeIntIndices(RubyArray array, int index, int length, Object replacement);
 
         // array[index] = object
@@ -374,7 +364,9 @@ public abstract class ArrayNodes {
                 negativeStart.enter();
                 throw new RaiseException(
                         getContext(),
-                        coreExceptions().rangeError(Utils.concat("index ", start, " out of bounds"), this));
+                        coreExceptions().rangeError(
+                                Utils.concat(coreExceptions().inspect(range), " out of range"),
+                                this));
             }
             final int length = Math.max(startLength[1], 0); // negative range ending maps to zero length
             return executeIntIndices(array, start, length, value);
@@ -382,16 +374,8 @@ public abstract class ArrayNodes {
 
         @Specialization(guards = { "!isInteger(start)", "!isRubyRange(start)" })
         Object fallbackBinary(RubyArray array, Object start, Object value, NotProvided unused,
-                @Cached @Exclusive DispatchNode rangeValuesNode,
-                @Cached @Exclusive DispatchNode setRangeNode,
-                @Cached @Shared ToIntNode startToInt) {
-            // MRI: rb_range_beg_len in rb_ary_aset, for a range-like object
-            final Object range = rangeValuesNode.call(coreLibrary().truffleRangeOperationsModule, "range_values",
-                    start);
-            if (range != nil) {
-                return setRangeNode.call(array, "[]=", range, value);
-            }
-            return executeIntIndex(array, startToInt.execute(start), value, unused);
+                @Cached DispatchNode callSetIndexFallback) {
+            return callSetIndexFallback.call(array, "set_index_fallback", start, value);
         }
 
         // array[start, length] = array2
@@ -461,8 +445,8 @@ public abstract class ArrayNodes {
         @Specialization(
                 guards = { "!isInteger(start) || !isInteger(length)", "wasProvided(replacement)" })
         Object fallbackTernary(RubyArray array, Object start, Object length, Object replacement,
-                @Cached @Shared ToIntNode startToInt,
-                @Cached @Exclusive ToIntNode lengthToInt) {
+                @Cached ToIntNode startToInt,
+                @Cached ToIntNode lengthToInt) {
             return executeIntIndices(array, startToInt.execute(start), lengthToInt.execute(length), replacement);
         }
 

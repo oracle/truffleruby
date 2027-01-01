@@ -203,6 +203,22 @@ class Array
     res
   end
 
+  private def index_fallback(index)
+    if !Primitive.is_a?(index, Integer) && (range = Truffle::RangeOperations.range_values(index))
+      self[range]
+    else
+      at(index)
+    end
+  end
+
+  private def set_index_fallback(start, value)
+    if !Primitive.is_a?(start, Integer) && (range = Truffle::RangeOperations.range_values(start))
+      self[range] = value
+    else
+      self[Primitive.rb_num2int(start)] = value
+    end
+  end
+
   def assoc(obj)
     each do |x|
       if x = Truffle::Type.rb_check_convert_type(x, Array, :to_ary)
@@ -445,10 +461,8 @@ class Array
     if Primitive.undefined?(index) || !index
       left = 0
       right = size
-    elsif (range = Truffle::RangeOperations.range_values(index))
-      raise TypeError, 'length invalid with range' unless Primitive.undefined?(length)
-
-      index = range
+    elsif Primitive.undefined?(length) && !Primitive.is_a?(index, Integer) &&
+          (range = Primitive.is_a?(index, Range) ? index : Truffle::RangeOperations.range_values(index))
       left, length = Primitive.range_normalized_start_length(range, size)
       raise RangeError, "#{index.inspect} out of range" if left < 0
       right = left + length
@@ -1374,15 +1388,16 @@ class Array
 
     args.each do |elem|
       # Cannot use #[] because of subtly different errors
-      if (range = Truffle::RangeOperations.range_values(elem))
+      if Primitive.is_a?(elem, Integer)
+        out << at(elem)
+      elsif (range = Primitive.is_a?(elem, Range) ? elem : Truffle::RangeOperations.range_values(elem))
         start, length = Primitive.range_normalized_start_length(range, size)
         finish = start + length - 1
-        next if start < 0
+        raise RangeError, "#{elem.inspect} out of range" if start < 0
         next if finish < start
         start.upto(finish) { |i| out << at(i) }
       else
-        i = Primitive.rb_num2int elem
-        out << at(i)
+        out << at(elem)
       end
     end
 
@@ -1659,19 +1674,18 @@ class Array
     Primitive.check_frozen self
 
     if Primitive.undefined? length
-      if (range = Truffle::RangeOperations.range_values(start))
-        out = self[range]
-
+      if !Primitive.is_a?(start, Integer) &&
+         (range = Primitive.is_a?(start, Range) ? start : Truffle::RangeOperations.range_values(start))
         range_start, range_length = Primitive.range_normalized_start_length(range, size)
-        range_end = range_start + range_length - 1
-        if range_end >= size
-          range_end = size - 1
+        return nil if range_start < 0 || range_start > size
+        return [] if range_length <= 0 || range_start == size
+
+        if range_start + range_length > size
           range_length = size - range_start
         end
 
-        if range_start < size && range_start >= 0 && range_end < size && range_end >= 0 && range_length > 0
-          delete_range(range_start, range_length)
-        end
+        out = self[range_start, range_length]
+        delete_range(range_start, range_length)
       else
         # make sure that negative values are not passed through to the
         # []= assignment

@@ -210,12 +210,12 @@ describe "Array#[]=" do
     -> { a[-5, 2] = ""   }.should.raise(IndexError)
     -> { a[-5, 10] = ""  }.should.raise(IndexError)
 
-    -> { a[-5..-5] = ""  }.should.raise(RangeError)
-    -> { a[-5...-5] = "" }.should.raise(RangeError)
-    -> { a[-5..-4] = ""  }.should.raise(RangeError)
-    -> { a[-5...-4] = "" }.should.raise(RangeError)
-    -> { a[-5..10] = ""  }.should.raise(RangeError)
-    -> { a[-5...10] = "" }.should.raise(RangeError)
+    -> { a[-5..-5] = ""  }.should.raise(RangeError, "-5..-5 out of range")
+    -> { a[-5...-5] = "" }.should.raise(RangeError, "-5...-5 out of range")
+    -> { a[-5..-4] = ""  }.should.raise(RangeError, "-5..-4 out of range")
+    -> { a[-5...-4] = "" }.should.raise(RangeError, "-5...-4 out of range")
+    -> { a[-5..10] = ""  }.should.raise(RangeError, "-5..10 out of range")
+    -> { a[-5...10] = "" }.should.raise(RangeError, "-5...10 out of range")
 
     # ok
     a[0..-9] = [1]
@@ -471,6 +471,18 @@ describe "Array#[]= with [m..n]" do
       a.[]=(@range_incl, [7, 8]).should == [7, 8]
     end
   end
+
+  describe "with a Range-like object" do
+    it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
+      range = mock("range-like")
+      range.should_receive(:begin).and_return(1)
+      range.should_receive(:end).and_return(2)
+      range.should_receive(:exclude_end?).and_return(false)
+      a = [1, 2, 3, 4]
+      a[range] = 9
+      a.should == [1, 9, 4]
+    end
+  end
 end
 
 describe "Array#[]= with [m..]" do
@@ -506,6 +518,12 @@ describe "Array#[]= with [m..]" do
     a.should == [1, 2, 3, 4]
     a[eval("(5..)")] = [6]
     a.should == [1, 2, 3, 4, nil, 6]
+  end
+
+  it "raises a RangeError if m is negative and out of range" do
+    a = [1, 2, 3]
+    -> { a[-4..] = [4] }.should.raise(RangeError, "-4.. out of range")
+    -> { a[-4...] = [4] }.should.raise(RangeError, "-4... out of range")
   end
 end
 
@@ -561,17 +579,5 @@ describe "Array#[] after a shift" do
     a.shift
     a[0,0] = [3,4]
     a.should == [3,4]
-  end
-end
-
-describe "Array#[]= with an object that is not a Range" do
-  it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
-    range = mock("range-like")
-    range.should_receive(:begin).and_return(1)
-    range.should_receive(:end).and_return(2)
-    range.should_receive(:exclude_end?).and_return(false)
-    a = [1, 2, 3, 4]
-    a[range] = 9
-    a.should == [1, 9, 4]
   end
 end

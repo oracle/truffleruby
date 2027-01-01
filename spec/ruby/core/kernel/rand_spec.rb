@@ -167,6 +167,10 @@ describe "Kernel#rand" do
     rand(1..0).should == nil
   end
 
+  it "returns nil when subtracting the range boundaries does not return a Numeric" do
+    rand([1]..[2]).should == nil
+  end
+
   it "returns the range start/end when Float range is 0" do
     rand(1.0..1.0).should.eql?(1.0)
   end
@@ -179,6 +183,20 @@ describe "Kernel#rand" do
     rand(KernelSpecs::CustomRangeInteger.new(1)..KernelSpecs::CustomRangeInteger.new(42)).should.instance_of?(KernelSpecs::CustomRangeInteger)
     rand(KernelSpecs::CustomRangeFloat.new(1.0)..KernelSpecs::CustomRangeFloat.new(42.0)).should.instance_of?(KernelSpecs::CustomRangeFloat)
     rand(Time.now..Time.now).should.instance_of?(Time)
+  end
+
+  it "raises a TypeError when the range boundaries do not respond to #-" do
+    -> { rand("a".."z") }.should.raise(TypeError, "no implicit conversion of Range into Integer")
+  end
+
+  context "given a Range-like object" do
+    it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
+      range = mock("range-like")
+      range.should_receive(:begin).and_return(5)
+      range.should_receive(:end).and_return(5)
+      range.should_receive(:exclude_end?).and_return(false)
+      rand(range).should == 5
+    end
   end
 
   it "is random on boot" do
@@ -195,15 +213,5 @@ end
 describe "Kernel.rand" do
   it "is a public method" do
     Kernel.public_methods(false).should.include?(:rand)
-  end
-end
-
-describe "Kernel#rand with an object that is not a Range" do
-  it "uses the #begin, #end and #exclude_end? of the object, like a Range" do
-    range = mock("range-like")
-    range.should_receive(:begin).and_return(5)
-    range.should_receive(:end).and_return(5)
-    range.should_receive(:exclude_end?).and_return(false)
-    rand(range).should == 5
   end
 end

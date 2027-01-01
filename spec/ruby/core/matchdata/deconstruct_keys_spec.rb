@@ -75,4 +75,17 @@ describe "MatchData#deconstruct_keys" do
     m = "hello!".match(/(?<a>hello)(?<b>world)?(?<c>!)/)
     m.deconstruct_keys([:b, :c, :a]).should == { b: nil, c: "!", a: "hello" }
   end
+
+  it "returns keys in the encoding of the Regexp" do
+    name = "\u3042".encode(Encoding::EUC_JP)
+    m = /(?<#{name}>.)/.match("a")
+
+    result = m.deconstruct_keys(nil)
+    result.should == { name.to_sym => "a" }
+    result.keys[0].encoding.should == Encoding::EUC_JP
+
+    result = m.deconstruct_keys([name.to_sym])
+    result.should == { name.to_sym => "a" }
+    result.keys[0].encoding.should == Encoding::EUC_JP
+  end
 end
