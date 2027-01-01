@@ -95,6 +95,12 @@ ruby_version_is "3.4" do
         match_data.bytebegin("æ").should == 1
       end
 
+      it "returns the byte-based offset for non-UTF-8 multi-byte names" do
+        name = "\u3042".encode(Encoding::EUC_JP)
+        match_data = /.(?<#{name}>.)/.match("ab")
+        match_data.bytebegin(name).should == 1
+      end
+
       it "raises IndexError if there is no group with the provided name" do
         match_data = /(?<f>foo)(?<b>bar)/.match("foobar")
 
@@ -148,6 +154,12 @@ ruby_version_is "3.4" do
       it "returns the byte-based offset for multi-byte names" do
         match_data = /(?<æ>.)(.)(?<b>\d+)(\d)/.match("THX1138.")
         match_data.bytebegin(:æ).should == 1
+      end
+
+      it "returns the byte-based offset for non-UTF-8 multi-byte names" do
+        name = "\u3042".encode(Encoding::EUC_JP)
+        match_data = /.(?<#{name}>.)/.match("ab")
+        match_data.bytebegin(name.to_sym).should == 1
       end
 
       it "raises IndexError if there is no group with the provided name" do

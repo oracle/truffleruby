@@ -32,4 +32,12 @@ describe "Regexp#named_captures" do
     rex.named_captures['is'].should == [1,3]
     rex.named_captures['pat'].should == [2]
   end
+
+  it "works with non-UTF-8 multi-byte capture group names" do
+    name = "\u3042".encode(Encoding::EUC_JP)
+    captures = /(?<#{name}>.)/.named_captures
+    # Check bytes because CRuby returns ASCII-8BIT keys: https://bugs.ruby-lang.org/issues/22901
+    captures.keys.map(&:bytes).should == [name.bytes]
+    captures.values.should == [[1]]
+  end
 end

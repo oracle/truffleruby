@@ -56,6 +56,13 @@ describe "MatchData#offset" do
     end
   end
 
+  it "returns the character offset for non-UTF-8 multi-byte names" do
+    name = "\u3042".encode(Encoding::EUC_JP)
+    m = /.(?<#{name}>.)/.match("ab")
+    m.offset(name).should == [1, 2]
+    m.offset(name.to_sym).should == [1, 2]
+  end
+
   it "returns correct beginning and ending character offset for multi-byte strings" do
     m = /\A\u3042(.)(.)?(.)\z/.match("\u3042\u3043\u3044")
 

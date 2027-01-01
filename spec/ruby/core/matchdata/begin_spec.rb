@@ -96,6 +96,12 @@ describe "MatchData#begin" do
       match_data.begin("æ").should == 1
     end
 
+    it "returns the character offset for non-UTF-8 multi-byte names" do
+      name = "\u3042".encode(Encoding::EUC_JP)
+      match_data = /.(?<#{name}>.)/.match("ab")
+      match_data.begin(name).should == 1
+    end
+
     it "raises IndexError if there is no group with the provided name" do
       match_data = /(?<f>foo)(?<b>bar)/.match("foobar")
 
@@ -149,6 +155,12 @@ describe "MatchData#begin" do
     it "returns the character offset for multi-byte names" do
       match_data = /(?<æ>.)(.)(?<b>\d+)(\d)/.match("THX1138.")
       match_data.begin(:æ).should == 1
+    end
+
+    it "returns the character offset for non-UTF-8 multi-byte names" do
+      name = "\u3042".encode(Encoding::EUC_JP)
+      match_data = /.(?<#{name}>.)/.match("ab")
+      match_data.begin(name.to_sym).should == 1
     end
 
     it "raises IndexError if there is no group with the provided name" do

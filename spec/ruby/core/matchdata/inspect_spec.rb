@@ -20,4 +20,11 @@ describe "MatchData#inspect" do
 
     match_data.inspect.should == '#<MatchData "abc def ghi" first:"abc" last:"def">'
   end
+
+  it "returns a human readable representation of non-UTF-8 multi-byte capture group names" do
+    name = "\u3042".encode(Encoding::EUC_JP)
+    match_data = /(?<#{name}>.)/.match("x")
+
+    match_data.inspect.bytes.should == '#<MatchData "x" '.bytes + name.bytes + ':"x">'.bytes
+  end
 end

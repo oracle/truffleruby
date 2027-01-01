@@ -83,6 +83,12 @@ describe "MatchData#end" do
       match_data = /(?<æ>.)(.)(?<b>\d+)(\d)/.match("THX1138.")
       match_data.end("æ").should == 2
     end
+
+    it "returns the character offset for non-UTF-8 multi-byte names" do
+      name = "\u3042".encode(Encoding::EUC_JP)
+      match_data = /.(?<#{name}>.)/.match("ab")
+      match_data.end(name).should == 2
+    end
   end
 
   context "when passed a Symbol argument" do
@@ -129,6 +135,12 @@ describe "MatchData#end" do
     it "returns the character offset for multi-byte names" do
       match_data = /(?<æ>.)(.)(?<b>\d+)(\d)/.match("THX1138.")
       match_data.end(:æ).should == 2
+    end
+
+    it "returns the character offset for non-UTF-8 multi-byte names" do
+      name = "\u3042".encode(Encoding::EUC_JP)
+      match_data = /.(?<#{name}>.)/.match("ab")
+      match_data.end(name.to_sym).should == 2
     end
   end
 end

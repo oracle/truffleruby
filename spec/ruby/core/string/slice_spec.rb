@@ -317,6 +317,19 @@ describe "String#slice! with Regexp, index" do
     "hår".slice!(/(.)(.)(.)/, -3).should == "h"
   end
 
+  it "deletes and returns the named capture for non-UTF-8 multi-byte group names" do
+    name = "\u3042".encode(Encoding::EUC_JP)
+    re = /a(?<#{name}>b)c/
+
+    str = "abc"
+    str.slice!(re, name).should == "b"
+    str.should == "ac"
+
+    str = "abc"
+    str.slice!(re, name.to_sym).should == "b"
+    str.should == "ac"
+  end
+
   it "sets $~ to MatchData when there is a match and nil when there's none" do
     'hello'[/.(.)/, 0]
     $~[0].should == 'he'

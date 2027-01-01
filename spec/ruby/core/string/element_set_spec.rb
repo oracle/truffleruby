@@ -309,6 +309,19 @@ describe "String#[]= with a Regexp index" do
       str.should == "axc"
     end
 
+    it "replaces the named capture for non-UTF-8 multi-byte group names" do
+      name = "\u3042".encode(Encoding::EUC_JP)
+      re = /a(?<#{name}>b)c/
+
+      str = "abc"
+      str[re, name] = "x"
+      str.should == "axc"
+
+      str = "abc"
+      str[re, name.to_sym] = "x"
+      str.should == "axc"
+    end
+
     it "raises an IndexError if there is no capture for the given name" do
       -> { "abc"[/(?<g>a)/, "non"] = "x" }.should.raise(IndexError, "undefined group name reference: non")
       -> { "abc"[/(?<g>a)/, :non] = "x" }.should.raise(IndexError, "undefined group name reference: non")
