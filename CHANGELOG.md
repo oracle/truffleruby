@@ -25,6 +25,7 @@ Compatibility:
 * Fix `Array#[]`, `#[]=`, `#slice!`, `#fill`, `#values_at`, `String#[]`, `#[]=`, `#byteslice` and `#bytesplice` to accept a range-like object (one that responds to `#begin`, `#end` and `#exclude_end?`) like a `Range` (#4654, @taxor03).
 * Fix `Kernel#rand`, `Random#rand`, `Random.rand`, `Comparable#clamp`, `Struct#values_at`, `MatchData#[]`, `MatchData#values_at` and `Integer#[]` to accept a range-like object like a `Range` (#4654, @taxor03).
 * Fix `Kernel#caller`, `Kernel#caller_locations`, `Thread#backtrace` and `Thread#backtrace_locations` to accept a range-like object like a `Range` (#4654, @taxor03).
+* Fix `String#gsub` and other methods creating a `MatchData` to not call an overridden `#dup`, `#initialize_dup` or `#initialize_copy` on the receiver (#4673, @sferik).
 
 Performance:
 
