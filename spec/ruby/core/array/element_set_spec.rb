@@ -210,12 +210,12 @@ describe "Array#[]=" do
     -> { a[-5, 2] = ""   }.should.raise(IndexError)
     -> { a[-5, 10] = ""  }.should.raise(IndexError)
 
-    -> { a[-5..-5] = ""  }.should.raise(RangeError)
-    -> { a[-5...-5] = "" }.should.raise(RangeError)
-    -> { a[-5..-4] = ""  }.should.raise(RangeError)
-    -> { a[-5...-4] = "" }.should.raise(RangeError)
-    -> { a[-5..10] = ""  }.should.raise(RangeError)
-    -> { a[-5...10] = "" }.should.raise(RangeError)
+    -> { a[-5..-5] = ""  }.should.raise(RangeError, "-5..-5 out of range")
+    -> { a[-5...-5] = "" }.should.raise(RangeError, "-5...-5 out of range")
+    -> { a[-5..-4] = ""  }.should.raise(RangeError, "-5..-4 out of range")
+    -> { a[-5...-4] = "" }.should.raise(RangeError, "-5...-4 out of range")
+    -> { a[-5..10] = ""  }.should.raise(RangeError, "-5..10 out of range")
+    -> { a[-5...10] = "" }.should.raise(RangeError, "-5...10 out of range")
 
     # ok
     a[0..-9] = [1]
@@ -518,6 +518,12 @@ describe "Array#[]= with [m..]" do
     a.should == [1, 2, 3, 4]
     a[eval("(5..)")] = [6]
     a.should == [1, 2, 3, 4, nil, 6]
+  end
+
+  it "raises a RangeError if m is negative and out of range" do
+    a = [1, 2, 3]
+    -> { a[-4..] = [4] }.should.raise(RangeError, "-4.. out of range")
+    -> { a[-4...] = [4] }.should.raise(RangeError, "-4... out of range")
   end
 end
 

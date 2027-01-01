@@ -364,7 +364,9 @@ public abstract class ArrayNodes {
                 negativeStart.enter();
                 throw new RaiseException(
                         getContext(),
-                        coreExceptions().rangeError(Utils.concat("index ", start, " out of bounds"), this));
+                        coreExceptions().rangeError(
+                                Utils.concat(coreExceptions().inspect(range), " out of range"),
+                                this));
             }
             final int length = Math.max(startLength[1], 0); // negative range ending maps to zero length
             return executeIntIndices(array, start, length, value);
