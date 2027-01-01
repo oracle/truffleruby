@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 TruffleRuby contributors
+ * Copyright (c) 2027 TruffleRuby contributors
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are met:
