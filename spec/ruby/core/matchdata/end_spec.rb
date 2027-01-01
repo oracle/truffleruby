@@ -89,6 +89,15 @@ describe "MatchData#end" do
       match_data = /.(?<#{name}>.)/.match("ab")
       match_data.end(name).should == 2
     end
+
+    it "raises IndexError if no group has the given name, even when the argument has an invalid byte sequence" do
+      match_data = /(?<f>foo)/.match("foo")
+      name = "\xFF".b.force_encoding(Encoding::UTF_8)
+
+      -> {
+        match_data.end(name)
+      }.should.raise(IndexError, /\Aundefined group name reference: /)
+    end
   end
 
   context "when passed a Symbol argument" do

@@ -188,7 +188,7 @@ class MatchData
   # MRI: match_backref_number
   def backref_from_arg(index)
     if Primitive.is_a?(index, String) || Primitive.is_a?(index, Symbol)
-      return Truffle::RegexpOperations.name_to_backref_number(self, self.regexp, index)
+      return Primitive.match_data_name_to_backref_number(self, index)
     end
 
     Primitive.convert_with_to_int(index)

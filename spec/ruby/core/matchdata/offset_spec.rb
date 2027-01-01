@@ -108,6 +108,15 @@ describe "MatchData#offset" do
     }.should.raise(IndexError, "undefined group name reference: y")
   end
 
+  it "raises IndexError if no group has the given name, even when the argument has an invalid byte sequence" do
+    m = /(?<f>foo)/.match("foo")
+    name = "\xFF".b.force_encoding(Encoding::UTF_8)
+
+    -> {
+      m.offset(name)
+    }.should.raise(IndexError, /\Aundefined group name reference: /)
+  end
+
   it "raises IndexError if index is out of bounds" do
     m = /(?<f>foo)(?<b>bar)/.match("foobar")
 

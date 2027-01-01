@@ -88,6 +88,15 @@ ruby_version_is "3.4" do
         match_data = /.(?<#{name}>.)/.match("ab")
         match_data.byteend(name).should == 2
       end
+
+      it "raises IndexError if no group has the given name, even when the argument has an invalid byte sequence" do
+        match_data = /(?<f>foo)/.match("foo")
+        name = "\xFF".b.force_encoding(Encoding::UTF_8)
+
+        -> {
+          match_data.byteend(name)
+        }.should.raise(IndexError, /\Aundefined group name reference: /)
+      end
     end
 
     context "when passed a Symbol argument" do

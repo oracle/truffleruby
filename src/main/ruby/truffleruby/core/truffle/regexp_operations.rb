@@ -237,24 +237,5 @@ module Truffle
       nd = match_byte_begin - 1
       source.byteslice(idx, nd-idx+1)
     end
-
-    # MRI: match_name_to_backref_number
-    def self.name_to_backref_number(match, regexp, name)
-      name_and_backrefs = Primitive.regexp_names(regexp).assoc(name.to_sym)
-      raise IndexError, "undefined group name reference: #{name}" unless name_and_backrefs
-
-      backrefs = name_and_backrefs[1]
-
-      # fast path
-      return backrefs[0] if backrefs.size == 1
-
-      # for duplicate group names, pick the last group that actually matched
-      backrefs.reverse_each do |n|
-        return n if Primitive.match_data_byte_begin(match, n) # optional group may not match
-      end
-
-      # if none matched, return the last group index to report it as unmatched
-      backrefs.last
-    end
   end
 end

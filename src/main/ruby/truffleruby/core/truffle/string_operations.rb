@@ -404,7 +404,7 @@ module Truffle
       if Primitive.undefined?(count)
         count = 0
       elsif Primitive.is_a?(count, String) || Primitive.is_a?(count, Symbol)
-        count = Truffle::RegexpOperations.name_to_backref_number(match, index, count)
+        count = Primitive.match_data_name_to_backref_number(match, count)
       else
         count = Primitive.convert_with_to_int count
       end

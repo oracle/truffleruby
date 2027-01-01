@@ -328,6 +328,11 @@ describe "String#[]= with a Regexp index" do
       -> { "abc"[/(?<g>a)/, ""] = "x" }.should.raise(IndexError, "undefined group name reference: ")
     end
 
+    it "raises an IndexError if there is no capture for the given name, even when the argument has an invalid byte sequence" do
+      name = "\xFF".b.force_encoding(Encoding::UTF_8)
+      -> { "abc"[/(?<g>a)/, name] = "x" }.should.raise(IndexError, /\Aundefined group name reference: /)
+    end
+
     it "raises an IndexError when the optional named capture does not match" do
       str = "a b c"
       -> { str[/a (?<b>b) (?<opt>Z)?/, "opt"] = "d" }.should.raise(IndexError, "regexp group 2 not matched")
