@@ -17,6 +17,7 @@ import org.truffleruby.RubyContext;
 import org.truffleruby.RubyLanguage;
 import org.truffleruby.core.fiber.RubyFiber;
 import org.truffleruby.core.thread.RubyThread;
+import org.truffleruby.core.thread.ThreadStatus;
 
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -28,6 +29,7 @@ public abstract class SafepointAction extends ThreadLocalAction {
             (context, thread, action) -> thread == action.getTargetThread() &&
                     context.getLanguageSlow().getCurrentFiber() == action.getTargetThread().getCurrentFiber();
 
+    private final boolean sideEffects;
     private final boolean publicSynchronous;
     private final String reason;
     private final SafepointPredicate filter;
@@ -49,6 +51,7 @@ public abstract class SafepointAction extends ThreadLocalAction {
             boolean synchronous,
             RubyThread targetThread) {
         super(hasSideEffects, synchronous);
+        this.sideEffects = hasSideEffects;
         this.publicSynchronous = synchronous;
         this.reason = reason;
         this.filter = filter;
@@ -76,7 +79,11 @@ public abstract class SafepointAction extends ThreadLocalAction {
             // they can be scheduled at different times and the current fiber of that thread might change in between.
             // So ensure we only execute the action once.
             if (executed == null || executed.compareAndSet(false, true)) {
-                run(rubyThread, node);
+                if (sideEffects && rubyThread.status == ThreadStatus.SLEEP) {
+                    runWhileBlocked(rubyThread, node);
+                } else {
+                    run(rubyThread, node);
+                }
             }
 
             if (filter == SafepointPredicate.ALL_THREADS_AND_FIBERS) {
@@ -89,6 +96,19 @@ public abstract class SafepointAction extends ThreadLocalAction {
             }
         }
 
+    }
+
+    /** The action might run Ruby code, so the thread should not be seen as sleeping during that */
+    private void runWhileBlocked(RubyThread rubyThread, Node node) {
+        final ThreadStatus statusBeforeBlocking = rubyThread.statusBeforeBlocking;
+        rubyThread.status = statusBeforeBlocking;
+        try {
+            run(rubyThread, node);
+        } finally {
+            if (rubyThread.status == statusBeforeBlocking) { // otherwise the thread was killed and is ABORTING
+                rubyThread.status = ThreadStatus.SLEEP;
+            }
+        }
     }
 
     public boolean isSynchronous() {

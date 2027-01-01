@@ -47,6 +47,8 @@ public final class RubyThread extends RubyDynamicObject implements ObjectGraphNo
     public Object processStatus = nil; // thread-local variable $?
     public InterruptMode interruptMode = InterruptMode.IMMEDIATE; // only accessed by this Ruby Thread and its Fibers
     public volatile ThreadStatus status = ThreadStatus.RUN;
+    /** The status before the current (or last) blocking call, only accessed by this Ruby Thread and its Fibers */
+    public ThreadStatus statusBeforeBlocking = ThreadStatus.RUN;
     public final List<ReentrantLock> ownedLocks = new ArrayList<>();
     private final RubyFiber rootFiber;
     private RubyFiber currentFiber;
