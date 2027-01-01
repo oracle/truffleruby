@@ -513,6 +513,7 @@ public final class ThreadManager {
             final RubyThread thread = state.thread;
 
             final ThreadStatus status = thread.status;
+            thread.statusBeforeBlocking = status;
             thread.status = ThreadStatus.SLEEP;
             try {
                 // NOTE: NFI uses CallTargets, so the TruffleSafepoint.poll() will happen before coming back from this call
@@ -555,16 +556,22 @@ public final class ThreadManager {
         if (onBlocking) {
             sideEffects = safepoint.setAllowSideEffects(true);
         }
+        // Stay in SLEEP while the blocking action is interrupted for a safepoint, as all threads are interrupted even if
+        // the SafepointAction is for another thread. SafepointAction changes the status if it might run Ruby code.
+        runningThread.statusBeforeBlocking = status;
+        runningThread.status = ThreadStatus.SLEEP;
         try {
-            return safepoint.setBlockedFunction(currentNode, Interrupter.THREAD_INTERRUPT, _ -> {
-                runningThread.status = ThreadStatus.SLEEP;
-                try {
-                    return action.block();
-                } finally {
-                    runningThread.status = status; // restore status for running the safepoint
-                }
-            }, null, beforeInterrupt, afterInterrupt);
+            return safepoint.setBlockedFunction(
+                    currentNode,
+                    Interrupter.THREAD_INTERRUPT,
+                    _ -> action.block(),
+                    null,
+                    beforeInterrupt,
+                    afterInterrupt);
         } finally {
+            if (runningThread.status == ThreadStatus.SLEEP) { // otherwise the thread was killed and is ABORTING
+                runningThread.status = status;
+            }
             if (onBlocking) {
                 safepoint.setAllowSideEffects(sideEffects);
             }

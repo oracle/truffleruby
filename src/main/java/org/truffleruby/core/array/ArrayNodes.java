@@ -812,6 +812,17 @@ public abstract class ArrayNodes {
 
     }
 
+    /** The actual size of the Array, even if a subclass overrides #size */
+    @Primitive(name = "array_size")
+    public abstract static class ArraySizePrimitiveNode extends PrimitiveArrayArgumentsNode {
+
+        @Specialization
+        int size(RubyArray array,
+                @Cached InlinedIntValueProfile arraySizeProfile) {
+            return arraySizeProfile.profile(this, array.size);
+        }
+    }
+
     @Primitive(name = "array_truncate", lowerFixnum = 1)
     public abstract static class ArrayTruncatePrimitiveNode extends PrimitiveArrayArgumentsNode {
 

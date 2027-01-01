@@ -6,6 +6,8 @@ New features:
 Bug fixes:
 
 * Fix `dead handle` internal error when the argument passed to `rb_thread_create()`, `rb_proc_new()` or `rb_fiber_new()` is a `VALUE` not referenced elsewhere (#4645, @eregon).
+* Fix `Array#fetch` to check the actual size of the array when a subclass overrides `#size` (#4671, @sferik).
+* Fix `Thread#status` and `Thread#stop?` for a sleeping thread while the backtrace of another thread is taken (#4672, @sferik).
 
 Compatibility:
 
@@ -23,6 +25,7 @@ Compatibility:
 * Fix `Array#[]`, `#[]=`, `#slice!`, `#fill`, `#values_at`, `String#[]`, `#[]=`, `#byteslice` and `#bytesplice` to accept a range-like object (one that responds to `#begin`, `#end` and `#exclude_end?`) like a `Range` (#4654, @taxor03).
 * Fix `Kernel#rand`, `Random#rand`, `Random.rand`, `Comparable#clamp`, `Struct#values_at`, `MatchData#[]`, `MatchData#values_at` and `Integer#[]` to accept a range-like object like a `Range` (#4654, @taxor03).
 * Fix `Kernel#caller`, `Kernel#caller_locations`, `Thread#backtrace` and `Thread#backtrace_locations` to accept a range-like object like a `Range` (#4654, @taxor03).
+* Fix `String#gsub` and other methods creating a `MatchData` to not call an overridden `#dup`, `#initialize_dup` or `#initialize_copy` on the receiver (#4673, @sferik).
 
 Performance:
 

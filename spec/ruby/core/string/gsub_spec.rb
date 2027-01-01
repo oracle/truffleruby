@@ -193,6 +193,18 @@ describe "String#gsub with pattern and replacement" do
     -> { "hello".gsub(/[aeiou]/, nil)           }.should.raise(TypeError)
   end
 
+  it "does not call #dup, #initialize_dup or #initialize_copy on a subclass" do
+    subclass = Class.new(String) do
+      %i[dup initialize_dup initialize_copy].each do |name|
+        define_method(name) { |*| raise "##{name} should not be called" }
+      end
+    end
+
+    subclass.new("hello").gsub(/l/, "L").should == "heLLo"
+    subclass.new("hello").gsub("l", "L").should == "heLLo"
+    subclass.new("hello").gsub(/l/) { |s| s.upcase }.should == "heLLo"
+  end
+
   it "returns String instances when called on a subclass" do
     StringSpecs::MyString.new("").gsub(//, "").should.instance_of?(String)
     StringSpecs::MyString.new("").gsub(/foo/, "").should.instance_of?(String)

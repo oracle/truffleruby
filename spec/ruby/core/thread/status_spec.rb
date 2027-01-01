@@ -18,6 +18,24 @@ describe "Thread#status" do
     ThreadSpecs.status_of_blocked_thread.status.should == 'sleep'
   end
 
+  it "describes a sleeping thread as sleeping while the backtrace of another thread is taken" do
+    threads = Array.new(5) { Thread.new { sleep } }
+    begin
+      Thread.pass until threads.all?(&:stop?)
+
+      statuses = Array.new(20) do
+        threads.map do |thread|
+          status = thread.status
+          thread.backtrace
+          status
+        end
+      end
+      statuses.flatten.uniq.should == ['sleep']
+    ensure
+      threads.each(&:kill).each(&:join)
+    end
+  end
+
   it "describes a completed thread" do
     ThreadSpecs.status_of_completed_thread.status.should == false
   end

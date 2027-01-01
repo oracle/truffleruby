@@ -36,10 +36,10 @@ import org.truffleruby.Layouts;
 import org.truffleruby.core.encoding.EncodingNodes;
 import org.truffleruby.core.encoding.EncodingNodesFactory;
 import org.truffleruby.core.encoding.RubyEncoding;
+import org.truffleruby.core.kernel.KernelNodes.CopyInstanceVariablesNode;
 import org.truffleruby.language.Nil;
 import org.truffleruby.language.RubyBaseNode;
 import org.truffleruby.language.control.RaiseException;
-import org.truffleruby.language.dispatch.DispatchNode;
 import org.truffleruby.language.library.RubyStringLibrary;
 import org.truffleruby.language.objects.AllocationTracing;
 
@@ -385,7 +385,8 @@ public abstract class StringHelperNodes {
         }
     }
 
-    /** Creates a frozen copy of an unfrozen RubyString, equivalent to <code>string.dup.freeze</code> */
+    /** Creates a frozen copy of an unfrozen RubyString, similar to <code>string.dup.freeze</code> but without calling
+     * #dup, #initialize_dup or #initialize_copy, which the user might have overridden */
     @GenerateUncached
     @GenerateInline
     @GenerateCached(false)
@@ -394,12 +395,12 @@ public abstract class StringHelperNodes {
         public abstract RubyString execute(Node node, RubyString string);
 
         /** The common case: a String with no instance variables or hidden properties and no singleton class. The frozen
-         * copy can then be created directly, without dispatching to #dup and #initialize_copy and without a Shape
-         * transition to freeze it. */
+         * copy can then be created directly, without copying instance variables and without a Shape transition to
+         * freeze it. */
         @Specialization(guards = "isPlainString(node, string)")
         static RubyString plainString(Node node, RubyString string,
-                @Cached RubyStringLibrary libString,
-                @Cached TruffleString.AsTruffleStringNode asTruffleStringNode) {
+                @Cached @Exclusive RubyStringLibrary libString,
+                @Cached @Exclusive TruffleString.AsTruffleStringNode asTruffleStringNode) {
             final RubyEncoding encoding = libString.getEncoding(node, string);
             final TruffleString tstring = asTruffleStringNode.execute(string.tstring, encoding.tencoding);
             final RubyString copy = new RubyString(
@@ -412,10 +413,20 @@ public abstract class StringHelperNodes {
         }
 
         @Specialization(guards = "!isPlainString(node, string)")
-        static RubyString dupAndFreeze(Node node, RubyString string,
-                @Cached DispatchNode dupNode,
+        static RubyString copyAndFreeze(Node node, RubyString string,
+                @Cached @Exclusive RubyStringLibrary libString,
+                @Cached @Exclusive TruffleString.AsTruffleStringNode asTruffleStringNode,
+                @Cached CopyInstanceVariablesNode copyInstanceVariablesNode,
                 @Cached DynamicObject.SetShapeFlagsNode setShapeFlagsNode) {
-            final RubyString copy = (RubyString) dupNode.call(string, "dup");
+            final RubyEncoding encoding = libString.getEncoding(node, string);
+            final TruffleString tstring = asTruffleStringNode.execute(string.tstring, encoding.tencoding);
+            final RubyString copy = new RubyString(
+                    string.getLogicalClass(),
+                    getLanguage(node).stringShape,
+                    tstring,
+                    encoding);
+            copyInstanceVariablesNode.execute(node, copy, string);
+            AllocationTracing.trace(copy, node);
             setShapeFlagsNode.executeAdd(copy, Layouts.FROZEN_FLAG);
             return copy;
         }

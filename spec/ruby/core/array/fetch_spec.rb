@@ -17,6 +17,14 @@ describe "Array#fetch" do
     -> { [].fetch(0) }.should.raise(IndexError, "index 0 outside of array bounds: 0...0")
   end
 
+  it "checks the actual size of the array and not an overridden #size" do
+    array = Class.new(Array) { def size; super + 1; end }.new([1, 2])
+
+    array.fetch(-1).should == 2
+    -> { array.fetch(2) }.should.raise(IndexError, "index 2 outside of array bounds: -2...2")
+    array.fetch(2, :not_found).should == :not_found
+  end
+
   it "returns default if there is no element at index if passed a default value" do
     [1, 2, 3].fetch(5, :not_found).should == :not_found
     [1, 2, 3].fetch(5, nil).should == nil
