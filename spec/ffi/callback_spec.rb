@@ -6,6 +6,16 @@
 require File.expand_path(File.join(File.dirname(__FILE__), "spec_helper"))
 
 module CallbackSpecs
+  def self.libcurl_available?
+    return @libcurl_available if defined? @libcurl_available
+    @libcurl_available = begin
+      Module.new { extend FFI::Library; ffi_lib 'curl' }
+      true
+    rescue LoadError
+      false
+    end
+  end
+
   describe "Callback" do
   #  module LibC
   #    extend FFI::Library
@@ -336,6 +346,31 @@ module CallbackSpecs
       expect(LibTest.testGVarCallbackVrS8(LibTest.pVrS8)).to eq(0x1e)
     end
 
+    it "keeps a Proc callback alive after GC when libcurl stores the write callback (#4646)" do
+      skip "libcurl is not available" unless CallbackSpecs.libcurl_available?
+
+      curl = Module.new do
+        extend FFI::Library
+        ffi_lib 'curl'
+        callback :write_cb, [:pointer, :size_t, :size_t, :pointer], :size_t
+        attach_function :curl_easy_init, [], :pointer
+        attach_function :curl_easy_perform, [:pointer], :int
+        attach_function :setopt_string, :curl_easy_setopt, [:pointer, :int, :string], :int
+        attach_function :setopt_callback, :curl_easy_setopt, [:pointer, :int, :write_cb], :int
+      end
+
+      path = '/tmp/truffleruby_ffi_callback_spec.txt'
+      File.write(path, 'hello')
+      handle = curl.curl_easy_init
+      curl.setopt_string(handle, 10002, "file://#{path}")
+      write_cb = proc { |_ptr, size, nmemb, _| size * nmemb }
+      curl.setopt_callback(handle, 20011, write_cb)
+      100.times do
+        GC.start
+        expect(curl.curl_easy_perform(handle)).to eq(0)
+      end
+    end
+
     describe "with proc" do
       it "should be usabel for different signatures" do
         pr = proc { 42 }
@@ -347,7 +382,7 @@ module CallbackSpecs
         expect(LibTest.testCallbackVrS8(pr)).to eq(42)
       end
 
-      if RUBY_ENGINE == "ruby"
+      if RUBY_ENGINE == "ruby" || RUBY_ENGINE == "truffleruby"
         it "stores function pointers as ivar in proc object" do
           pr = proc { 42 }
           expect(LibTest.testCallbackVrS8(pr)).to eq(42)
